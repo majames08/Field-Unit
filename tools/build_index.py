@@ -67,7 +67,7 @@ def popcnt(x):
 def score(w, a, col):
     d = popcnt(wa ^ np.uint64(w)) + popcnt(aa ^ np.uint64(a))
     cd = np.abs(cols - np.array([int(ch, 16) for ch in col], dtype=np.int16)).sum(1)
-    return d + cd * 0.35
+    return d + cd * 0.03
 
 
 def search(im):
