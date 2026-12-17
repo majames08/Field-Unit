@@ -384,7 +384,7 @@ function parseQuery(t){t=t.trim();let num=null,total=null,name=t;
   if(m){num=m[1].replace(/\s/g,'');total=m[2]||null;name=t.replace(m[0],'').trim()}return{name,num,total}}
 async function catalogSearch(t){const {name,num,total}=parseQuery(t);let res=[];
   if(num){const nb=numBase(num);const tries=[...new Set([num.toUpperCase(),nb,nb.padStart(3,'0')])];
-    for(const n of tries){const r=await api('/cards?localId=eq:'+encodeURIComponent(n)+(name?'&name='+encodeURIComponent(name):''),6).catch(()=>[]);if(r&&r.length)res.push(...r)}
+    for(const n of tries){const r=await api('/cards?localId='+encodeURIComponent(n)+(name?'&name='+encodeURIComponent(name):''),6).catch(()=>[]);if(r&&r.length)res.push(...r.filter(c=>numBase(c.localId)===nb||String(c.localId).toUpperCase()===n))}
     if(total&&res.length){const st=await sets().catch(()=>null);if(st){const tn=+String(total).replace(/\D/g,'');const f=res.filter(c=>{const s=st.get(setOfId(c.id));return s&&s.cardCount&&(s.cardCount.official===tn||s.cardCount.total===tn)});if(f.length)res=f}}}
   else if(name){res=await api('/cards?name='+encodeURIComponent(name),6).catch(()=>[])||[]}
   const seen=new Set();res=res.filter(c=>!seen.has(c.id)&&seen.add(c.id));
