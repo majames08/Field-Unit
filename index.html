@@ -132,7 +132,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v6</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v7</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -531,7 +531,7 @@ let lv=null;
 async function liveOpen(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#pic').click();return}
   let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(e){try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}catch(e2){$('#scanmsg').textContent='Camera blocked. Allow camera access for this site in your browser settings, or use a photo instead.';$('#pic').click();return}}
-  zxLoad();const ocrP=ocrWarm();sets().catch(()=>{});
+  zxLoad();const ocrP=ocrWarm();fpIndex().catch(()=>{});sets().catch(()=>{});
   const o=document.createElement('div');o.id='live';o.innerHTML='<video playsinline muted autoplay></video><div class="lframe"><i class="lnum l"></i><i class="lnum r"></i></div><p class="lhint">Hold the card flat inside the green frame, about a hand\'s length away, out of direct light. It reads the number at the bottom by itself. Barcodes read by themselves too.</p><p class="lstat" id="lstat">Starting the number reader…</p><div class="lbar"><button type="button" id="lclose">Close</button><button type="button" id="ltype">Type it</button><button type="button" class="pri" id="lcap">Read now</button></div>';
   document.body.appendChild(o);const v=o.querySelector('video');v.srcObject=st;try{await v.play()}catch(e){}
   const track=st.getVideoTracks()[0];
@@ -539,10 +539,10 @@ async function liveOpen(){
   let bd=null;try{if('BarcodeDetector' in window)bd=new BarcodeDetector({formats:['upc_a','upc_e','ean_13','ean_8']})}catch(e){}
   lv={o,st,v,busy:false,ocrBusy:false,last:null,seen:0};lv.t=setInterval(tickLive,350);
   const stat=t=>{const e=o.querySelector('#lstat');if(e)e.textContent=t};
-  ocrP.then(()=>{stat('Looking for the card number…');if(lv)lv.ot=setInterval(()=>ocrTick(false),1200)}).catch(()=>stat('Number reader could not load. Use Type it.'));
+  fpIndex().then(()=>{stat('Point at the card…');if(lv)lv.ot=setInterval(()=>picTick(false),900)}).catch(()=>ocrP.then(()=>{stat('Looking for the card number…');if(lv)lv.ot=setInterval(()=>ocrTick(false),1200)}).catch(()=>stat('Card reader could not load. Use Type it.')));
   o.querySelector('#lclose').onclick=liveClose;
   o.querySelector('#ltype').onclick=()=>{liveClose();$('#scanmsg').textContent='Type the name and/or the number printed at the bottom, e.g. "Charizard 4/102" or just "4/102".';$('#q').value='';$('#q').focus()};
-  o.querySelector('#lcap').onclick=()=>ocrTick(true);
+  o.querySelector('#lcap').onclick=()=>FPIDX?picTick(true):ocrTick(true);
   async function tickLive(){if(!lv||lv.busy||!v.videoWidth)return;lv.busy=true;let code=null;try{
     if(bd){const r=await bd.detect(v);for(const x of r)if(realCode(x.rawValue)){code=x.rawValue;break}}
     else if(window.ZXing){const c=document.createElement('canvas'),k=Math.min(1,1280/v.videoWidth);c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);code=zxCanvas(c)}
@@ -551,6 +551,12 @@ async function liveOpen(){
     const R=o.querySelector('.lframe').getBoundingClientRect(),B=v.getBoundingClientRect(),s=Math.max(B.width/w,B.height/h),ox=(w*s-B.width)/2,oy=(h*s-B.height)/2;
     let cw=R.width/s*1.08,ch=R.height/s*1.08,x=(R.left-B.left+ox)/s-R.width/s*.04,y=(R.top-B.top+oy)/s-R.height/s*.04;
     x=Math.max(0,x);y=Math.max(0,y);cw=Math.min(w-x,cw);ch=Math.min(h-y,ch);const k=Math.min(1,1100/cw);c.width=Math.round(cw*k);c.height=Math.round(ch*k);c.getContext('2d').drawImage(v,x,y,cw,ch,0,0,c.width,c.height);return c}
+  function frameRect(){const w=v.videoWidth,h=v.videoHeight,R=o.querySelector('.lframe').getBoundingClientRect(),B=v.getBoundingClientRect(),s=Math.max(B.width/w,B.height/h),ox=(w*s-B.width)/2,oy=(h*s-B.height)/2;
+    return {x:(R.left-B.left+ox)/s,y:(R.top-B.top+oy)/s,w:R.width/s,h:R.height/s}}
+  async function picTick(force){if(!lv||!v.videoWidth||document.hidden||lv.picBusy)return;lv.picBusy=true;
+    try{const f=frameRect();const m=await matchPicture(v,f.x,f.y,f.w,f.h,10);if(!lv)return;const key=m[0].id;
+      if(force||lv.last===key){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}const c=grab(),keep=document.createElement('canvas');keep.width=c.width;keep.height=c.height;keep.getContext('2d').drawImage(c,0,0);liveClose();showPicHits(keep,m);return}
+      lv.last=key;stat('Hold still…')}catch(e){stat('Card reader error: '+e.message)}if(lv)lv.picBusy=false}
   async function ocrTick(force){if(!lv||!v.videoWidth||document.hidden||(lv.ocrBusy&&!force))return;if(lv.ocrBusy)return;lv.ocrBusy=true;
     try{const c=grab();const r=await readNumber(c,force);if(!lv)return;
       if(r){const key=r.num+'/'+(r.total||'');stat('Saw '+key+(lv.last===key?' ✓':'… hold still'));
@@ -560,6 +566,18 @@ async function liveOpen(){
     }catch(e){}if(lv)lv.ocrBusy=false}
 }
 function liveClose(){if(!lv)return;clearInterval(lv.t);clearInterval(lv.ot);try{lv.st.getTracks().forEach(t=>t.stop())}catch(e){}lv.o.remove();lv=null}
+if(/[?&]fptest=/.test(location.search))(async()=>{const sl=location.search.match(/fptest=([^&]+)/)[1].split(',');const out=document.createElement('pre');out.style.cssText='white-space:pre-wrap;color:#fff;font-size:12px';document.querySelector('main').prepend(out);const log=t=>out.textContent+=t+'\n';
+  const load=u=>new Promise((ok,no)=>{const x=new Image();x.crossOrigin='anonymous';x.onload=()=>ok(x);x.onerror=no;x.src=u});
+  try{let list=[];for(const id of sl){const st=await api('/sets/'+id,1);list=list.concat(st.cards.filter(c=>c.image))}log('cards '+list.length);
+  const rows=[];let i=0;await Promise.all(Array.from({length:12},async()=>{while(i<list.length){const c=list[i++];try{const im=await load(c.image+'/low.webp');rows.push([c.id,...fpHex(fpFrom(im,0,0,im.naturalWidth,im.naturalHeight))])}catch(e){}}}));
+  log('indexed '+rows.length);const j={cards:rows};const n=rows.length,ids=rows.map(r=>r[0]),H=new Uint32Array(n*4),C=new Uint8Array(n*48);rows.forEach((x,i)=>{H[i*4]=parseInt(x[1].slice(0,8),16);H[i*4+1]=parseInt(x[1].slice(8),16);H[i*4+2]=parseInt(x[2].slice(0,8),16);H[i*4+3]=parseInt(x[2].slice(8),16);for(let k=0;k<48;k++)C[i*48+k]=parseInt(x[3][k],16)});FPIDX=Promise.resolve({n,ids,H,C});
+  let t1=0,t5=0,N=0,ms=0;const rnd=(a,b)=>a+Math.random()*(b-a);
+  for(const c of list.filter((_,k)=>k%7==0).slice(0,40)){const im=await load(c.image+'/high.webp');const W=im.naturalWidth,Hh=im.naturalHeight;
+    const cv=document.createElement('canvas');cv.width=Math.round(W*.9);cv.height=Math.round(Hh*.9);const g=cv.getContext('2d');g.fillStyle='#333';g.fillRect(0,0,cv.width,cv.height);
+    g.filter='brightness('+rnd(.7,1.2)+') contrast('+rnd(.8,1.1)+') saturate('+rnd(.8,1.2)+') blur('+rnd(0,1.5)+'px)';
+    const s=rnd(.93,1.07),dx=rnd(-.035,.035),dy=rnd(-.035,.035);g.translate(cv.width/2,cv.height/2);g.rotate(rnd(-3,3)*Math.PI/180);const sc=.9/s;g.drawImage(im,-W*sc/2-dx*W*sc,-Hh*sc/2-dy*Hh*sc,W*sc,Hh*sc);
+    const t0=performance.now();const m=await matchPicture(cv,0,0,cv.width,cv.height,5);ms+=performance.now()-t0;N++;const r=m.map(x=>x.id);if(r[0]===c.id)t1++;if(r.includes(c.id))t5++;else log('miss '+c.id+' got '+r.slice(0,3).join(',')+' d '+m[0].d.toFixed(1))}
+  log('FPTEST top1 '+t1+'/'+N+' top5 '+t5+'/'+N+' avg ms '+(ms/N|0))}catch(e){log('error '+e)}})();
 if(/[?&]ocrtest=/.test(location.search))(async()=>{const id=location.search.match(/ocrtest=([^&]+)/)[1];const out=document.createElement('pre');out.id='ocrout';out.style.cssText='white-space:pre-wrap;color:#fff;font-size:12px';document.querySelector('main').prepend(out);try{const c=await api('/cards/'+id,1);const im=await new Promise((ok,no)=>{const x=new Image();x.crossOrigin='anonymous';x.onload=()=>ok(x);x.onerror=no;x.src=c.image+'/high.webp'});const cv=document.createElement('canvas');const k=Math.min(1,700/im.naturalWidth);cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const t0=Date.now();const r1=await readNumber(cv,false);const a1=OCRLAST;const r2=r1||await readNumber(cv,true);out.textContent='OCRTEST '+id+' size '+cv.width+'x'+cv.height+'\nquick: '+JSON.stringify(r1)+' raw: '+a1+'\nfinal: '+JSON.stringify(r2)+' raw: '+OCRLAST+'\nms '+(Date.now()-t0)}catch(e){out.textContent='OCRTEST error '+e}})();
 $('#camb').addEventListener('click',()=>{$('#scanmsg').textContent='';liveOpen()});
 $('#picb').addEventListener('click',()=>$('#pic').click());
@@ -573,6 +591,33 @@ async function fileCanvas(f,max){const u=URL.createObjectURL(f);try{const im=awa
 function cropToCard(c){// photo picked from gallery: keep the central card-shaped region
   const r=63/88;let w=c.width,h=c.height;if(w/h>r)w=Math.round(h*r);else h=Math.round(w/r);const o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(c,(c.width-w)/2,(c.height-h)/2,w,h,0,0,w,h);return o}
 
+
+/* ============ picture matching (fingerprints in cards-index.json, built by tools/build_index.py) ============ */
+const FPW=64,FPH=88,FART=[4,8,60,48];let FPIDX=null;
+const DCTM={};function dctM(n){if(DCTM[n])return DCTM[n];const m=[];for(let k=0;k<8;k++){const r=new Float64Array(n);for(let i=0;i<n;i++)r[i]=Math.cos(Math.PI*(2*i+1)*k/(2*n));m.push(r)}return DCTM[n]=m}
+function phash(g,w,h){const A=dctM(h),B=dctM(w),f=[];const t=[];for(let k=0;k<8;k++){const row=new Float64Array(w);for(let x=0;x<w;x++){let s=0;for(let y=0;y<h;y++)s+=A[k][y]*g[y*w+x];row[x]=s}t.push(row)}
+  for(let k=0;k<8;k++)for(let l=0;l<8;l++){let s=0;for(let x=0;x<w;x++)s+=t[k][x]*B[l][x];f.push(s)}
+  const srt=f.slice(1).sort((a,b)=>a-b),med=srt[31];let hi=0,lo=0;for(let i=1;i<64;i++){if(f[i]>med){if(i<32)hi|=(1<<(31-i));else lo|=(1<<(63-i))}}return [hi>>>0,lo>>>0]}
+function fpFrom(src,sx,sy,sw,sh){// 1) area-average to 64x88 RGB
+  const M=4,c=document.createElement('canvas');c.width=FPW*M;c.height=FPH*M;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height).data,rgb=new Float64Array(FPW*FPH*3);
+  for(let y=0;y<FPH;y++)for(let x=0;x<FPW;x++){let r=0,gg=0,b=0;for(let j=0;j<M;j++)for(let i=0;i<M;i++){const p=((y*M+j)*c.width+x*M+i)*4;r+=d[p];gg+=d[p+1];b+=d[p+2]}const q=(y*FPW+x)*3,n=M*M;rgb[q]=r/n;rgb[q+1]=gg/n;rgb[q+2]=b/n}
+  return fpRGB(rgb)}
+function fpRGB(rgb){const g=new Float64Array(FPW*FPH);for(let i=0;i<FPW*FPH;i++)g[i]=rgb[i*3]*.299+rgb[i*3+1]*.587+rgb[i*3+2]*.114;
+  const g2=new Float64Array(32*44);for(let y=0;y<44;y++)for(let x=0;x<32;x++)g2[y*32+x]=(g[(2*y)*FPW+2*x]+g[(2*y+1)*FPW+2*x]+g[(2*y)*FPW+2*x+1]+g[(2*y+1)*FPW+2*x+1])/4;
+  const [x0,y0,x1,y1]=FART,aw=x1-x0,ah=y1-y0,ga=new Float64Array(aw*ah);for(let y=0;y<ah;y++)for(let x=0;x<aw;x++)ga[y*aw+x]=g[(y+y0)*FPW+x+x0];
+  const col=new Int16Array(48),gh=ah/4|0,gw=aw/4|0;let k=0;for(let yy=0;yy<4;yy++)for(let xx=0;xx<4;xx++){let r=0,gg=0,b=0,n=0;for(let y=yy*gh;y<(yy+1)*gh;y++)for(let x=xx*gw;x<(xx+1)*gw;x++){const q=((y+y0)*FPW+x+x0)*3;r+=rgb[q];gg+=rgb[q+1];b+=rgb[q+2];n++}
+    col[k++]=Math.min(15,(r/n|0)>>4);col[k++]=Math.min(15,(gg/n|0)>>4);col[k++]=Math.min(15,(b/n|0)>>4)}
+  return {w:phash(g2,32,44),a:phash(ga,aw,ah),col}}
+function fpHex(f){const h=v=>v.toString(16).padStart(8,'0');return [h(f.w[0])+h(f.w[1]),h(f.a[0])+h(f.a[1]),Array.from(f.col,v=>v.toString(16)).join('')]}
+async function fpIndex(){if(FPIDX)return FPIDX;FPIDX=(async()=>{const r=await fetch('cards-index.json',{cache:'no-cache'});if(!r.ok)throw new Error('no index');const j=await r.json();const n=j.cards.length;
+  const ids=new Array(n),H=new Uint32Array(n*4),C=new Uint8Array(n*48);j.cards.forEach((x,i)=>{ids[i]=x[0];H[i*4]=parseInt(x[1].slice(0,8),16);H[i*4+1]=parseInt(x[1].slice(8),16);H[i*4+2]=parseInt(x[2].slice(0,8),16);H[i*4+3]=parseInt(x[2].slice(8),16);for(let k=0;k<48;k++)C[i*48+k]=parseInt(x[3][k],16)});
+  return {n,ids,H,C}})();FPIDX.catch(()=>{FPIDX=null});return FPIDX}
+const pc=v=>{v=v-((v>>>1)&0x55555555);v=(v&0x33333333)+((v>>>2)&0x33333333);return(((v+(v>>>4))&0xF0F0F0F)*0x1010101)>>>24};
+function fpScore(ix,f,best){const {n,H,C}=ix;for(let i=0;i<n;i++){let d=pc(H[i*4]^f.w[0])+pc(H[i*4+1]^f.w[1])+pc(H[i*4+2]^f.a[0])+pc(H[i*4+3]^f.a[1]);let cd=0;for(let k=0;k<48;k++){const e=C[i*48+k]-f.col[k];cd+=e<0?-e:e}d+=cd*.35;if(d<best[i])best[i]=d}}
+async function matchPicture(src,x,y,w,h,top){const ix=await fpIndex();const best=new Float32Array(ix.n).fill(1e9);
+  for(const s of [.94,1,1.06])for(const dx of [-.03,0,.03])for(const dy of [-.03,0,.03]){const cw=w*s,ch=h*s;fpScore(ix,fpFrom(src,x+(w-cw)/2+dx*w,y+(h-ch)/2+dy*h,cw,ch),best)}
+  const order=Array.from({length:ix.n},(_,i)=>i).sort((a,b)=>best[a]-best[b]).slice(0,top||12);return order.map(i=>({id:ix.ids[i],d:best[i]}))}
 /* ============ card number reading (OCR, runs on the phone) ============ */
 let OCRW=null;
 function ocrWarm(){if(OCRW)return OCRW;OCRW=(async()=>{await new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src='https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
@@ -594,6 +639,7 @@ function findNumbers(txt){const out=[];const t=txt.replace(/[|\\]/g,'/').replace
   return out}
 async function readCard(canvas){
   const msg=$('#scanmsg');closeView();$('#hits').innerHTML='';msg.innerHTML='<span class="spin"></span>Reading the card number…';
+  try{const m=await matchPicture(canvas,0,0,canvas.width,canvas.height,10);return showPicHits(canvas,m)}catch(e){}
   let r=null;try{r=await readNumber(canvas,true)}catch(e){msg.textContent='The number reader could not load (it needs internet the first time). Search by name instead.';return}
   if(!r){thumbFrom(canvas);msg.textContent='Couldn\'t read the number. Try the live camera, or type the name and number above.';$('#q').focus();return}
   showCardHits(canvas,r)}
@@ -610,6 +656,17 @@ async function showCardHits(canvas,f){const msg=$('#scanmsg');closeView();thumbF
   $('#scanagain').onclick=()=>liveOpen();
   if(stock.length===1&&res.length<=1){saveScanThumb(stock[0]);openItem(stock[0])}
   else if(!stock.length&&res.length===1)openCatalog(res[0].id)}
+async function showPicHits(canvas,m){const msg=$('#scanmsg');closeView();thumbFrom(canvas);msg.innerHTML='<span class="spin"></span>Finding your card…';
+  let num=null;try{num=await Promise.race([readNumber(canvas,false),new Promise(ok=>setTimeout(()=>ok(null),2500))])}catch(e){}
+  let cards=(await Promise.all(m.map(x=>api('/cards/'+x.id,24*7).catch(()=>null)))).filter(Boolean);
+  if(num){const nb=numBase(num.num);cards.sort((a,b)=>(numBase(b.localId)===nb)-(numBase(a.localId)===nb))}
+  const ids=new Set(cards.map(c=>c.id)),stock=S.items.filter(i=>ids.has(i.tcg));
+  msg.textContent='Tap your card. Best match first'+(num?' (number read: '+num.num+(num.total?'/'+num.total:'')+')':'')+'. Not there? Type the name or number above.';
+  $('#hits').innerHTML='<div class="card" style="text-align:center"><img src="'+pendingThumb+'" alt="Your scan" style="max-height:160px;border-radius:8px"></div>'
+   +(stock.length?'<h3>In your stock</h3>'+stock.map(i=>rowHTML(i)).join(''):'')
+   +'<h3>Best matches</h3>'+await gridHTML(cards.slice(0,9))
+   +'<div class="row"><button id="scanagain">Scan again</button></div>';
+  $('#scanagain').onclick=()=>liveOpen()}
 function saveScanThumb(i){if(pendingThumb&&!thumbs[i.id]){thumbs[i.id]=pendingThumb;saveThumbs()}}
 $('#hits').addEventListener('click',e=>{const it=e.target.closest('.it');if(it&&pendingThumb){const i=byId(it.dataset.id);if(i)saveScanThumb(i)}},true);
 
