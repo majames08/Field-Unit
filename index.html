@@ -134,7 +134,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v16</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v17</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -398,7 +398,7 @@ async function catalogSearch(t){const {name,num,total}=parseQuery(t);let res=[];
   const seen=new Set();res=res.filter(c=>!seen.has(c.id)&&seen.add(c.id));
   if(name){const k=nrm(name);res.sort((a,b)=>(nrm(b.name)===k)-(nrm(a.name)===k))}
   return res.slice(0,60)}
-async function gridHTML(res){res=res.filter(c=>!isPocket(c));const st=await sets().catch(()=>null);return '<div class="grid">'+res.map(c=>{const s=st&&st.get(setOfId(c.id));const own=S.items.find(i=>i.tcg===c.id);return '<button type="button" data-cid="'+esc(c.id)+'"'+(own?' class="instock"':'')+'>'+(c.image?'<img src="'+esc(imgOf(c.image))+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<div class="noimg">No picture in the database</div>')+'<b>'+esc(c.name)+'</b><span class="note">'+esc((s?s.name:setOfId(c.id))+' · '+c.localId+(s&&s.cardCount?'/'+s.cardCount.official:''))+(own?' · in stock':'')+'</span></button>'}).join('')+'</div>'}
+async function gridHTML(res){res=res.filter(c=>!isPocket(c));const st=await sets().catch(()=>null);return '<div class="grid">'+res.map(c=>{const s=st&&st.get(setOfId(c.id));const own=S.items.find(i=>i.tcg===c.id);return '<button type="button" data-cid="'+esc(c.id)+'"'+(own?' class="instock"':'')+'>'+(c.image||ALTIMG[c.id]?'<img src="'+esc(c.image?imgOf(c.image):ALTIMG[c.id])+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<div class="noimg">No picture in the database</div>')+'<b>'+esc(c.name)+'</b><span class="note">'+esc((s?s.name:setOfId(c.id))+' · '+c.localId+(s&&s.cardCount?'/'+s.cardCount.official:''))+(own?' · in stock':'')+'</span></button>'}).join('')+'</div>'}
 async function doSearch(){const t=$('#q').value.trim();const h=$('#hits');if(!t){h.innerHTML='';return}
   const st=stockSearch(t);h.innerHTML=(st.length?'<h3>In your stock</h3>'+st.map(i=>rowHTML(i)).join(''):'<p class="note">Not in your stock.</p>')+'<h3>All cards</h3><div id="cat"><p class="note"><span class="spin"></span>Searching TCGdex…</p></div><div class="row"><button data-addq="1">+ Take &quot;'+esc(t)+'&quot; into inventory by hand</button></div>';
   try{const r=await catalogSearch(t);$('#cat').innerHTML=r.length?'<p class="note">Tap the right card for its price. Green outline = you have it.</p>'+await gridHTML(r):'<p class="note">No card found. Try just the name, or name and number like "Charizard 4/102". Sealed products aren\'t in the card database: search your stock or take it in by hand.</p>'}
@@ -608,7 +608,7 @@ function cropToCard(c){// photo picked from gallery: keep the central card-shape
 
 
 /* ============ picture matching (fingerprints in cards-index.json, built by tools/build_index.py) ============ */
-const FPW=64,FPH=88,FART=[4,8,60,48];let FPIDX=null;
+const FPW=64,FPH=88,FART=[4,8,60,48];let FPIDX=null,ALTIMG={};
 const DCTM={};function dctM(n){if(DCTM[n])return DCTM[n];const m=[];for(let k=0;k<8;k++){const r=new Float64Array(n);for(let i=0;i<n;i++)r[i]=Math.cos(Math.PI*(2*i+1)*k/(2*n));m.push(r)}return DCTM[n]=m}
 function phash(g,w,h){const A=dctM(h),B=dctM(w),f=[];const t=[];for(let k=0;k<8;k++){const row=new Float64Array(w);for(let x=0;x<w;x++){let s=0;for(let y=0;y<h;y++)s+=A[k][y]*g[y*w+x];row[x]=s}t.push(row)}
   for(let k=0;k<8;k++)for(let l=0;l<8;l++){let s=0;for(let x=0;x<w;x++)s+=t[k][x]*B[l][x];f.push(s)}
@@ -625,7 +625,7 @@ function fpRGB(rgb){const g=new Float64Array(FPW*FPH);for(let i=0;i<FPW*FPH;i++)
     col[k++]=Math.min(15,(r/n|0)>>4);col[k++]=Math.min(15,(gg/n|0)>>4);col[k++]=Math.min(15,(b/n|0)>>4)}
   return {w:phash(g2,32,44),a:phash(ga,aw,ah),col}}
 function fpHex(f){const h=v=>v.toString(16).padStart(8,'0');return [h(f.w[0])+h(f.w[1]),h(f.a[0])+h(f.a[1]),Array.from(f.col,v=>v.toString(16)).join('')]}
-async function fpIndex(){if(FPIDX)return FPIDX;FPIDX=(async()=>{const r=await fetch('cards-index.json',{cache:'no-cache'});if(!r.ok)throw new Error('no index');const j=await r.json();const n=j.cards.length;
+async function fpIndex(){if(FPIDX)return FPIDX;FPIDX=(async()=>{const r=await fetch('cards-index.json',{cache:'no-cache'});if(!r.ok)throw new Error('no index');const j=await r.json();ALTIMG=j.alt||{};const n=j.cards.length;
   const ids=new Array(n),H=new Uint32Array(n*4),C=new Uint8Array(n*48);j.cards.forEach((x,i)=>{ids[i]=x[0];H[i*4]=parseInt(x[1].slice(0,8),16);H[i*4+1]=parseInt(x[1].slice(8),16);H[i*4+2]=parseInt(x[2].slice(0,8),16);H[i*4+3]=parseInt(x[2].slice(8),16);for(let k=0;k<48;k++)C[i*48+k]=parseInt(x[3][k],16)});
   return {n,ids,H,C}})();FPIDX.catch(()=>{FPIDX=null});return FPIDX}
 const pc=v=>{v=v-((v>>>1)&0x55555555);v=(v&0x33333333)+((v>>>2)&0x33333333);return(((v+(v>>>4))&0xF0F0F0F)*0x1010101)>>>24};

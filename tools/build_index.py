@@ -1,4 +1,4 @@
-import io, json, random, sys, time, concurrent.futures as cf
+import io, json, random, re, sys, time, concurrent.futures as cf
 import numpy as np, requests
 from PIL import Image, ImageEnhance, ImageFilter
 sys.path.insert(0, 'tools')
@@ -23,12 +23,58 @@ def get(url, tries=4):
     return None
 
 
-cards = [c for c in get(API + '/cards').json() if c.get('image') and '/tcgp/' not in c['image']]  # skip TCG Pocket (phone game)
-print('cards with images', len(cards), flush=True)
+POCKET = re.compile(r'^(A\d|B\d|P-A)')
+allc = [c for c in get(API + '/cards').json() if not POCKET.match(c['id']) and '/tcgp/' not in (c.get('image') or '')]
+cards = [c for c in allc if c.get('image')]
+print('cards', len(allc), 'with images', len(cards), flush=True)
+
+# --- cards TCGdex has no picture for (Shiny Vault, Classic Collection, trainer kits...):
+# borrow the picture from pokemontcg.io, matched by set name and card name/number.
+ALT = {}
+norm = lambda t: re.sub(r'[^a-z0-9]', '', (t or '').lower())
+digits = lambda t: (re.sub(r'\D', '', t or '').lstrip('0') or '0')
+try:
+    tsets = {x['id']: x['name'] for x in get(API + '/sets').json()}
+    PT = 'https://api.pokemontcg.io/v2'
+    psets = get(PT + '/sets?pageSize=250').json()['data']
+    pbyname = {norm(x['name']): x['id'] for x in psets}
+    pbyid = {norm(x['id']): x['id'] for x in psets}
+    missing = {}
+    for c in allc:
+        if not c.get('image'):
+            missing.setdefault(c['id'].rsplit('-', 1)[0], []).append(c)
+    print('sets with missing pictures', len(missing), flush=True)
+    for sid, lst in missing.items():
+        nm = norm(tsets.get(sid, ''))
+        pid = pbyname.get(nm) or pbyid.get(norm(re.sub(r'(?<=[a-z])0+(?=\d)', '', sid)).replace('5', 'pt5') if '.5' in sid else norm(re.sub(r'(?<=[a-z])0+(?=\d)', '', sid)))
+        if not pid:
+            continue
+        pc_, page = [], 1
+        while True:
+            r = get(PT + '/cards?q=set.id:%s&pageSize=250&page=%d&select=id,name,number,images' % (pid, page))
+            if not r:
+                break
+            d = r.json().get('data', [])
+            pc_ += d
+            if len(d) < 250:
+                break
+            page += 1
+        hit = 0
+        for c in lst:
+            same = [x for x in pc_ if norm(x['name']) == norm(c['name'])]
+            m = [x for x in same if norm(x['number']) == norm(c['localId'])] or [x for x in same if digits(x['number']) == digits(c['localId'])] or (same if len(same) == 1 else [])
+            if m:
+                ALT[c['id']] = m[0]['images']['small']
+                hit += 1
+        print('alt', sid, '->', pid, hit, '/', len(lst), flush=True)
+except Exception as e:
+    print('alt pictures failed', e, flush=True)
+print('alt pictures', len(ALT), flush=True)
+cards += [{'id': k, 'image': v, 'alt': True} for k, v in ALT.items()]
 
 
 def work(c):
-    r = get(c['image'] + '/low.webp')
+    r = get(c['image'] if c.get('alt') else c['image'] + '/low.webp')
     if not r:
         return None
     try:
@@ -47,7 +93,7 @@ with cf.ThreadPoolExecutor(32) as ex:
         if i % 2000 == 0:
             print(i, len(out), flush=True)
 print('indexed', len(out), flush=True)
-json.dump({'v': 1, 'w': W, 'h': H, 'cards': out}, open('cards-index.json', 'w'), separators=(',', ':'))
+json.dump({'v': 1, 'w': W, 'h': H, 'alt': ALT, 'cards': out}, open('cards-index.json', 'w'), separators=(',', ':'))
 
 # --- accuracy check: perturbed high-res pictures, matched like the app does ---
 idx = {r[0]: i for i, r in enumerate(out)}
@@ -85,7 +131,7 @@ def search(im):
 
 
 random.seed(1)
-sample = random.sample([r for r in out], 150)
+sample = random.sample([r for r in out if r[0] not in ALT], 150)
 top1 = top5 = top10 = 0
 for r in sample:
     c = next(x for x in cards if x['id'] == r[0])
