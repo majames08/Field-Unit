@@ -132,7 +132,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v5</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v6</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -530,7 +530,7 @@ function zxCanvas(c){try{const Z=window.ZXing;if(!Z)return null;const h=new Map(
 let lv=null;
 async function liveOpen(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#pic').click();return}
-  let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false})}catch(e){try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}catch(e2){$('#scanmsg').textContent='Camera blocked. Allow camera access for this site in your browser settings, or use a photo instead.';$('#pic').click();return}}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(e){try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}catch(e2){$('#scanmsg').textContent='Camera blocked. Allow camera access for this site in your browser settings, or use a photo instead.';$('#pic').click();return}}
   zxLoad();const ocrP=ocrWarm();sets().catch(()=>{});
   const o=document.createElement('div');o.id='live';o.innerHTML='<video playsinline muted autoplay></video><div class="lframe"><i class="lnum l"></i><i class="lnum r"></i></div><p class="lhint">Hold the card flat inside the green frame, about a hand\'s length away, out of direct light. It reads the number at the bottom by itself. Barcodes read by themselves too.</p><p class="lstat" id="lstat">Starting the number reader…</p><div class="lbar"><button type="button" id="lclose">Close</button><button type="button" id="ltype">Type it</button><button type="button" class="pri" id="lcap">Read now</button></div>';
   document.body.appendChild(o);const v=o.querySelector('video');v.srcObject=st;try{await v.play()}catch(e){}
@@ -539,7 +539,7 @@ async function liveOpen(){
   let bd=null;try{if('BarcodeDetector' in window)bd=new BarcodeDetector({formats:['upc_a','upc_e','ean_13','ean_8']})}catch(e){}
   lv={o,st,v,busy:false,ocrBusy:false,last:null,seen:0};lv.t=setInterval(tickLive,350);
   const stat=t=>{const e=o.querySelector('#lstat');if(e)e.textContent=t};
-  ocrP.then(()=>{stat('Looking for the card number…');if(lv)lv.ot=setInterval(()=>ocrTick(false),700)}).catch(()=>stat('Number reader could not load. Use Type it.'));
+  ocrP.then(()=>{stat('Looking for the card number…');if(lv)lv.ot=setInterval(()=>ocrTick(false),1200)}).catch(()=>stat('Number reader could not load. Use Type it.'));
   o.querySelector('#lclose').onclick=liveClose;
   o.querySelector('#ltype').onclick=()=>{liveClose();$('#scanmsg').textContent='Type the name and/or the number printed at the bottom, e.g. "Charizard 4/102" or just "4/102".';$('#q').value='';$('#q').focus()};
   o.querySelector('#lcap').onclick=()=>ocrTick(true);
@@ -547,14 +547,14 @@ async function liveOpen(){
     if(bd){const r=await bd.detect(v);for(const x of r)if(realCode(x.rawValue)){code=x.rawValue;break}}
     else if(window.ZXing){const c=document.createElement('canvas'),k=Math.min(1,1280/v.videoWidth);c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);code=zxCanvas(c)}
   }catch(e){}if(code){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}liveClose();useCode(code);return}if(lv)lv.busy=false}
-  function grab(){const w=v.videoWidth,h=v.videoHeight,c=document.createElement('canvas');
+  function grab(){const w=v.videoWidth,h=v.videoHeight,c=lv.gc||(lv.gc=document.createElement('canvas'));
     const R=o.querySelector('.lframe').getBoundingClientRect(),B=v.getBoundingClientRect(),s=Math.max(B.width/w,B.height/h),ox=(w*s-B.width)/2,oy=(h*s-B.height)/2;
     let cw=R.width/s*1.08,ch=R.height/s*1.08,x=(R.left-B.left+ox)/s-R.width/s*.04,y=(R.top-B.top+oy)/s-R.height/s*.04;
-    x=Math.max(0,x);y=Math.max(0,y);cw=Math.min(w-x,cw);ch=Math.min(h-y,ch);c.width=Math.round(cw);c.height=Math.round(ch);c.getContext('2d').drawImage(v,x,y,cw,ch,0,0,c.width,c.height);return c}
-  async function ocrTick(force){if(!lv||!v.videoWidth||(lv.ocrBusy&&!force))return;if(lv.ocrBusy)return;lv.ocrBusy=true;
+    x=Math.max(0,x);y=Math.max(0,y);cw=Math.min(w-x,cw);ch=Math.min(h-y,ch);const k=Math.min(1,1100/cw);c.width=Math.round(cw*k);c.height=Math.round(ch*k);c.getContext('2d').drawImage(v,x,y,cw,ch,0,0,c.width,c.height);return c}
+  async function ocrTick(force){if(!lv||!v.videoWidth||document.hidden||(lv.ocrBusy&&!force))return;if(lv.ocrBusy)return;lv.ocrBusy=true;
     try{const c=grab();const r=await readNumber(c,force);if(!lv)return;
       if(r){const key=r.num+'/'+(r.total||'');stat('Saw '+key+(lv.last===key?' ✓':'… hold still'));
-        if(force||(lv.last===key&&++lv.seen>=1)||r.sure){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}liveClose();showCardHits(c,r);return}
+        if(force||(lv.last===key&&++lv.seen>=1)||r.sure){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}const keep=document.createElement('canvas');keep.width=c.width;keep.height=c.height;keep.getContext('2d').drawImage(c,0,0);liveClose();showCardHits(keep,r);return}
         if(lv.last!==key){lv.last=key;lv.seen=0}}
       else if(force){stat('Couldn\'t read it. Move a little closer, tilt to remove glare, or tap Type it.')}
     }catch(e){}if(lv)lv.ocrBusy=false}
@@ -576,7 +576,7 @@ function cropToCard(c){// photo picked from gallery: keep the central card-shape
 let OCRW=null;
 function ocrWarm(){if(OCRW)return OCRW;OCRW=(async()=>{await new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src='https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
   const w=await Tesseract.createWorker('eng',1,{workerPath:'https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://unpkg.com/tesseract.js-core@5.1.1'});return w})();OCRW.catch(()=>{OCRW=null});return OCRW}
-function region(c,x0,y0,x1,y1,targetH,inv){const W=c.width,H=c.height,sx=x0*W,sy=y0*H,sw=Math.max(1,Math.round((x1-x0)*W)),sh=Math.max(1,Math.round((y1-y0)*H));const o=document.createElement('canvas');const k=Math.max(1,Math.min(4,(targetH||160)/sh));o.width=Math.round(sw*k);o.height=Math.round(sh*k);const g=o.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,sx,sy,sw,sh,0,0,o.width,o.height);
+function region(c,x0,y0,x1,y1,targetH,inv){const W=c.width,H=c.height,sx=x0*W,sy=y0*H,sw=Math.max(1,Math.round((x1-x0)*W)),sh=Math.max(1,Math.round((y1-y0)*H));const o=document.createElement('canvas');const k=Math.max(.5,Math.min(3,(targetH||160)/sh,1400/sw));o.width=Math.round(sw*k);o.height=Math.round(sh*k);const g=o.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,sx,sy,sw,sh,0,0,o.width,o.height);
   const d=g.getImageData(0,0,o.width,o.height),a=d.data,n=a.length/4,hist=new Array(256).fill(0);for(let p=0;p<a.length;p+=4){const l=(.299*a[p]+.587*a[p+1]+.114*a[p+2])|0;a[p]=l;hist[l]++}
   let sum=0;for(let t=0;t<256;t++)sum+=t*hist[t];let sB=0,wB=0,best=0,th=128;for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,bw=wB*wF*(mB-mF)*(mB-mF);if(bw>best){best=bw;th=t}}
   for(let p=0;p<a.length;p+=4){let v=a[p]<=th?0:255;if(inv)v=255-v;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}g.putImageData(d,0,0);return o}
