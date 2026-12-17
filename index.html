@@ -131,7 +131,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v4</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -386,7 +386,7 @@ async function catalogSearch(t){const {name,num,total}=parseQuery(t);let res=[];
   if(num){const nb=numBase(num);const tries=[...new Set([num.toUpperCase(),nb,nb.padStart(3,'0')])];
     for(const n of tries){const r=await api('/cards?localId='+encodeURIComponent(n)+(name?'&name='+encodeURIComponent(name):''),6).catch(()=>[]);if(r&&r.length)res.push(...r.filter(c=>numBase(c.localId)===nb||String(c.localId).toUpperCase()===n))}
     if(total&&res.length){const st=await sets().catch(()=>null);if(st){const tn=+String(total).replace(/\D/g,'');const f=res.filter(c=>{const s=st.get(setOfId(c.id));return s&&s.cardCount&&(s.cardCount.official===tn||s.cardCount.total===tn)});if(f.length)res=f}}}
-  else if(name){res=await api('/cards?name='+encodeURIComponent(name),6).catch(()=>[])||[]}
+  if(!res.length&&name){const all=await api('/cards?name='+encodeURIComponent(name),6).catch(()=>[])||[];if(num){const nb=numBase(num);const f=all.filter(c=>numBase(c.localId)===nb);res=f.length?f:all}else res=all}
   const seen=new Set();res=res.filter(c=>!seen.has(c.id)&&seen.add(c.id));
   if(name){const k=nrm(name);res.sort((a,b)=>(nrm(b.name)===k)-(nrm(a.name)===k))}
   return res.slice(0,60)}
