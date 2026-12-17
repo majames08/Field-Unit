@@ -23,7 +23,7 @@ def get(url, tries=4):
     return None
 
 
-cards = [c for c in get(API + '/cards').json() if c.get('image')]
+cards = [c for c in get(API + '/cards').json() if c.get('image') and '/tcgp/' not in c['image']]  # skip TCG Pocket (phone game)
 print('cards with images', len(cards), flush=True)
 
 

@@ -132,7 +132,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v10</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v11</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -328,6 +328,7 @@ async function api(path,ttlH){
 }
 let SETS=null;
 async function sets(){if(SETS)return SETS;const l=await api('/sets',24*7);SETS=new Map((l||[]).map(s=>[s.id,s]));return SETS}
+const isPocket=c=>/^(A\d|B\d|P-A)/.test(c.id||'')||/\/tcgp\//.test(c.image||'');// TCG Pocket (phone game) cards: not real cards
 const setOfId=id=>String(id||'').replace(/-[^-]+$/,'');
 const imgOf=(img,q)=>img?img+'/'+(q||'low')+'.webp':'';
 function tcgVars(c){return c&&c.pricing&&c.pricing.tcgplayer?Object.entries(c.pricing.tcgplayer).filter(([k,v])=>v&&typeof v==='object'&&isN(v.marketPrice??v.midPrice)):[]}
@@ -391,7 +392,7 @@ async function catalogSearch(t){const {name,num,total}=parseQuery(t);let res=[];
   const seen=new Set();res=res.filter(c=>!seen.has(c.id)&&seen.add(c.id));
   if(name){const k=nrm(name);res.sort((a,b)=>(nrm(b.name)===k)-(nrm(a.name)===k))}
   return res.slice(0,60)}
-async function gridHTML(res){const st=await sets().catch(()=>null);return '<div class="grid">'+res.map(c=>{const s=st&&st.get(setOfId(c.id));const own=S.items.find(i=>i.tcg===c.id);return '<button type="button" data-cid="'+esc(c.id)+'"'+(own?' class="instock"':'')+'><img src="'+esc(imgOf(c.image))+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><b>'+esc(c.name)+'</b><span class="note">'+esc((s?s.name:setOfId(c.id))+' · '+c.localId+(s&&s.cardCount?'/'+s.cardCount.official:''))+(own?' · in stock':'')+'</span></button>'}).join('')+'</div>'}
+async function gridHTML(res){res=res.filter(c=>!isPocket(c));const st=await sets().catch(()=>null);return '<div class="grid">'+res.map(c=>{const s=st&&st.get(setOfId(c.id));const own=S.items.find(i=>i.tcg===c.id);return '<button type="button" data-cid="'+esc(c.id)+'"'+(own?' class="instock"':'')+'><img src="'+esc(imgOf(c.image))+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><b>'+esc(c.name)+'</b><span class="note">'+esc((s?s.name:setOfId(c.id))+' · '+c.localId+(s&&s.cardCount?'/'+s.cardCount.official:''))+(own?' · in stock':'')+'</span></button>'}).join('')+'</div>'}
 async function doSearch(){const t=$('#q').value.trim();const h=$('#hits');if(!t){h.innerHTML='';return}
   const st=stockSearch(t);h.innerHTML=(st.length?'<h3>In your stock</h3>'+st.map(i=>rowHTML(i)).join(''):'<p class="note">Not in your stock.</p>')+'<h3>All cards</h3><div id="cat"><p class="note"><span class="spin"></span>Searching TCGdex…</p></div><div class="row"><button data-addq="1">+ Take &quot;'+esc(t)+'&quot; into inventory by hand</button></div>';
   try{const r=await catalogSearch(t);$('#cat').innerHTML=r.length?'<p class="note">Tap the right card for its price. Green outline = you have it.</p>'+await gridHTML(r):'<p class="note">No card found. Try just the name, or name and number like "Charizard 4/102". Sealed products aren\'t in the card database: search your stock or take it in by hand.</p>'}
@@ -631,7 +632,7 @@ function findCard(src,x,y,w,h){// look for the card's edges in an area a bit big
 async function matchPicture(src,x,y,w,h,top){const ix=await fpIndex();const best=new Float32Array(ix.n).fill(1e9);
   const rects=[{x,y,w,h}];const fc=findCard(src,x,y,w,h);if(fc)rects.unshift(fc);
   for(const R of rects){const J=R===fc?[0]:[-.03,0,.03];for(const s of R===fc?[.97,1,1.03]:[.94,1,1.06])for(const dx of J)for(const dy of J){const cw=R.w*s,ch=R.h*s;fpScore(ix,fpFrom(src,R.x+(R.w-cw)/2+dx*R.w,R.y+(R.h-ch)/2+dy*R.h,cw,ch),best)}}
-  const order=Array.from({length:ix.n},(_,i)=>i).sort((a,b)=>best[a]-best[b]).slice(0,top||12);return order.map(i=>({id:ix.ids[i],d:best[i]}))}
+  const order=Array.from({length:ix.n},(_,i)=>i).filter(i=>!isPocket({id:ix.ids[i]})).sort((a,b)=>best[a]-best[b]).slice(0,top||12);return order.map(i=>({id:ix.ids[i],d:best[i]}))}
 /* ============ card number reading (OCR, runs on the phone) ============ */
 let OCRW=null;
 function ocrWarm(){if(OCRW)return OCRW;OCRW=(async()=>{await new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src='https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
