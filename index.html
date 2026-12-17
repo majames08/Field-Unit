@@ -125,6 +125,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
+#hits .noimg,.grid .noimg{aspect-ratio:63/88;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border:2px dashed #3a4152;border-radius:8px;color:#9aa3b2;font-size:12px}
 </style>
 </head>
 <body>
@@ -132,7 +133,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v11</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v12</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -392,7 +393,7 @@ async function catalogSearch(t){const {name,num,total}=parseQuery(t);let res=[];
   const seen=new Set();res=res.filter(c=>!seen.has(c.id)&&seen.add(c.id));
   if(name){const k=nrm(name);res.sort((a,b)=>(nrm(b.name)===k)-(nrm(a.name)===k))}
   return res.slice(0,60)}
-async function gridHTML(res){res=res.filter(c=>!isPocket(c));const st=await sets().catch(()=>null);return '<div class="grid">'+res.map(c=>{const s=st&&st.get(setOfId(c.id));const own=S.items.find(i=>i.tcg===c.id);return '<button type="button" data-cid="'+esc(c.id)+'"'+(own?' class="instock"':'')+'><img src="'+esc(imgOf(c.image))+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><b>'+esc(c.name)+'</b><span class="note">'+esc((s?s.name:setOfId(c.id))+' · '+c.localId+(s&&s.cardCount?'/'+s.cardCount.official:''))+(own?' · in stock':'')+'</span></button>'}).join('')+'</div>'}
+async function gridHTML(res){res=res.filter(c=>!isPocket(c));const st=await sets().catch(()=>null);return '<div class="grid">'+res.map(c=>{const s=st&&st.get(setOfId(c.id));const own=S.items.find(i=>i.tcg===c.id);return '<button type="button" data-cid="'+esc(c.id)+'"'+(own?' class="instock"':'')+'>'+(c.image?'<img src="'+esc(imgOf(c.image))+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<div class="noimg">No picture in the database</div>')+'<b>'+esc(c.name)+'</b><span class="note">'+esc((s?s.name:setOfId(c.id))+' · '+c.localId+(s&&s.cardCount?'/'+s.cardCount.official:''))+(own?' · in stock':'')+'</span></button>'}).join('')+'</div>'}
 async function doSearch(){const t=$('#q').value.trim();const h=$('#hits');if(!t){h.innerHTML='';return}
   const st=stockSearch(t);h.innerHTML=(st.length?'<h3>In your stock</h3>'+st.map(i=>rowHTML(i)).join(''):'<p class="note">Not in your stock.</p>')+'<h3>All cards</h3><div id="cat"><p class="note"><span class="spin"></span>Searching TCGdex…</p></div><div class="row"><button data-addq="1">+ Take &quot;'+esc(t)+'&quot; into inventory by hand</button></div>';
   try{const r=await catalogSearch(t);$('#cat').innerHTML=r.length?'<p class="note">Tap the right card for its price. Green outline = you have it.</p>'+await gridHTML(r):'<p class="note">No card found. Try just the name, or name and number like "Charizard 4/102". Sealed products aren\'t in the card database: search your stock or take it in by hand.</p>'}
@@ -675,13 +676,16 @@ async function showPicHits(canvas,m){const msg=$('#scanmsg');closeView();thumbFr
   let num=null;try{num=await Promise.race([readNumber(canvas,false),new Promise(ok=>setTimeout(()=>ok(null),2500))])}catch(e){}
   let cards=(await Promise.all(m.map(x=>api('/cards/'+x.id,24*7).catch(()=>null)))).filter(Boolean);
   if(num){const nb=numBase(num.num);cards.sort((a,b)=>(numBase(b.localId)===nb)-(numBase(a.localId)===nb))}
-  let others=[];if(cards[0]){try{const l=await api('/cards?name='+encodeURIComponent(cards[0].name),24);const shown=new Set(cards.slice(0,9).map(c=>c.id));others=(l||[]).filter(c=>c.name.toLowerCase()===cards[0].name.toLowerCase()&&!shown.has(c.id)).sort((a,b)=>(!!a.image)-(!!b.image)).slice(0,18)}catch(e){}}
-  const ids=new Set(cards.concat(others).map(c=>c.id)),stock=S.items.filter(i=>ids.has(i.tcg));
-  msg.textContent='Tap your card. Best match first'+(num?' (number read: '+num.num+(num.total?'/'+num.total:'')+')':'')+'. Not there? Type the name or number above.';
+  const top=cards[0],nm=top?top.name.toLowerCase():'';let others=[];
+  if(top){try{const l=await api('/cards?name='+encodeURIComponent(top.name),24);others=(l||[]).filter(c=>c.name.toLowerCase()===nm&&!isPocket(c))}catch(e){}}
+  const same=cards.filter(c=>c.name.toLowerCase()===nm),seen=new Set(same.map(c=>c.id));
+  const group=same.concat(others.filter(c=>!seen.has(c.id)).sort((a,b)=>(!!a.image)-(!!b.image))).slice(0,15),rest=cards.filter(c=>c.name.toLowerCase()!==nm).slice(0,6);
+  const gids=new Set(group.map(c=>c.id)),stock=S.items.filter(i=>gids.has(i.tcg)||(i.type!=='Sealed'&&String(i.name||'').toLowerCase().startsWith(nm)));
+  msg.textContent='Tap your card'+(num?' (number read: '+num.num+(num.total?'/'+num.total:'')+')':'')+'. Not there? Type the name or number above.';
   $('#hits').innerHTML='<div class="card" style="text-align:center"><img src="'+pendingThumb+'" alt="Your scan" style="max-height:160px;border-radius:8px"></div>'
-   +(stock.length?'<h3>In your stock</h3>'+stock.map(i=>rowHTML(i)).join(''):'')
-   +'<h3>Best matches</h3>'+await gridHTML(cards.slice(0,9))
-   +(others.length?'<h3>Other printings of '+esc(cards[0].name)+'</h3><p class="note">Reprints, promos and special editions often share the same picture. Check the set symbol and number on your card.</p>'+await gridHTML(others):'')
+   +(top?'<h3>Looks like '+esc(top.name)+'</h3><p class="note">Every printing of this card. Reprints and promos share the same picture, so check the set symbol, stamp and number on yours.</p>'+await gridHTML(group):'')
+   +(stock.length?'<h3>'+esc(top?top.name:'')+' in your stock</h3>'+stock.map(i=>rowHTML(i)).join(''):'')
+   +(rest.length?'<h3>Not '+esc(top.name)+'? Maybe one of these</h3>'+await gridHTML(rest):'')
    +'<div class="row"><button id="scanagain">Scan again</button></div>';
   $('#scanagain').onclick=()=>liveOpen()}
 function saveScanThumb(i){if(pendingThumb&&!thumbs[i.id]){thumbs[i.id]=pendingThumb;saveThumbs()}}
