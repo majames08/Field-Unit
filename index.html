@@ -132,7 +132,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v9</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v10</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -674,11 +674,13 @@ async function showPicHits(canvas,m){const msg=$('#scanmsg');closeView();thumbFr
   let num=null;try{num=await Promise.race([readNumber(canvas,false),new Promise(ok=>setTimeout(()=>ok(null),2500))])}catch(e){}
   let cards=(await Promise.all(m.map(x=>api('/cards/'+x.id,24*7).catch(()=>null)))).filter(Boolean);
   if(num){const nb=numBase(num.num);cards.sort((a,b)=>(numBase(b.localId)===nb)-(numBase(a.localId)===nb))}
-  const ids=new Set(cards.map(c=>c.id)),stock=S.items.filter(i=>ids.has(i.tcg));
+  let others=[];if(cards[0]){try{const l=await api('/cards?name='+encodeURIComponent(cards[0].name),24);const shown=new Set(cards.slice(0,9).map(c=>c.id));others=(l||[]).filter(c=>c.name.toLowerCase()===cards[0].name.toLowerCase()&&!shown.has(c.id)).sort((a,b)=>(!!a.image)-(!!b.image)).slice(0,18)}catch(e){}}
+  const ids=new Set(cards.concat(others).map(c=>c.id)),stock=S.items.filter(i=>ids.has(i.tcg));
   msg.textContent='Tap your card. Best match first'+(num?' (number read: '+num.num+(num.total?'/'+num.total:'')+')':'')+'. Not there? Type the name or number above.';
   $('#hits').innerHTML='<div class="card" style="text-align:center"><img src="'+pendingThumb+'" alt="Your scan" style="max-height:160px;border-radius:8px"></div>'
    +(stock.length?'<h3>In your stock</h3>'+stock.map(i=>rowHTML(i)).join(''):'')
    +'<h3>Best matches</h3>'+await gridHTML(cards.slice(0,9))
+   +(others.length?'<h3>Other printings of '+esc(cards[0].name)+'</h3><p class="note">Reprints, promos and special editions often share the same picture. Check the set symbol and number on your card.</p>'+await gridHTML(others):'')
    +'<div class="row"><button id="scanagain">Scan again</button></div>';
   $('#scanagain').onclick=()=>liveOpen()}
 function saveScanThumb(i){if(pendingThumb&&!thumbs[i.id]){thumbs[i.id]=pendingThumb;saveThumbs()}}
