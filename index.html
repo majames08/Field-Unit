@@ -134,7 +134,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v15</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v16</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -418,7 +418,10 @@ function chartBox(p){const s=((p&&p.hist)||[]).map(x=>[Date.parse(x[0]),x[1]]).f
 function priceLinks(name,num,pid){const qn=encodeURIComponent((name||'').replace(/\[.*?\]|\(.*?\)/g,'')+' '+(num||''));
   return '<div class="links">'+(pid?'<a href="https://www.tcgplayer.com/product/'+encodeURIComponent(pid)+'" target="_blank" rel="noopener">TCGplayer page</a>':'<a href="https://www.tcgplayer.com/search/pokemon/product?q='+qn+'" target="_blank" rel="noopener">TCGplayer</a>')+'<a href="https://www.pricecharting.com/search-products?type=prices&q='+qn+'" target="_blank" rel="noopener">PriceCharting</a><a href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw='+qn+'" target="_blank" rel="noopener">eBay sold</a><a href="https://130point.com/sales/?search='+qn+'" target="_blank" rel="noopener">130point</a></div>'}
 function cmTrend(p){if(!p||!isN(p.cm7)||!isN(p.cm30)||!p.cm30)return null;return (p.cm7-p.cm30)/p.cm30}
-function varsHTML(c,cur){const vs=tcgVars(c);if(vs.length<2)return '';return '<div class="note" style="margin-top:10px">Which version is it?</div><div class="vars">'+vs.map(([k,v])=>'<button type="button" data-var="'+esc(k)+'" aria-pressed="'+(k===cur)+'">'+esc(VARL[k]||k)+' '+$$(v.marketPrice??v.midPrice)+'</button>').join('')+'</div>'}
+// special printings (cosmos holo, stamped promos...) that TCGdex lists without a US price
+function specials(c){return (c.variants_detailed||[]).filter(v=>(v.foil||(v.stamp&&v.stamp.length))&&!(v.pricing&&v.pricing.tcgplayer)).map(v=>{const lab=[v.foil?v.foil+' '+(v.type||''):v.type,(v.stamp&&v.stamp.length?v.stamp.join(' ')+' stamp':'')].filter(Boolean).join(', ');const cm=v.pricing&&v.pricing.cardmarket;const tp=v.thirdParty&&v.thirdParty.tcgplayer;
+    return '<a class="btn" target="_blank" rel="noopener" href="'+(tp?'https://www.tcgplayer.com/product/'+tp:'https://www.pricecharting.com/search-products?type=prices&q='+encodeURIComponent(c.name+' '+c.localId+' '+lab))+'">'+esc(lab.replace(/^./,x=>x.toUpperCase()))+(cm&&isN(cm.trend)&&cm.trend>0?' · EU €'+cm.trend.toFixed(2):'')+' · check US price ↗</a>'})}
+function varsHTML(c,cur){const vs=tcgVars(c),sp=specials(c);if(vs.length<2&&!sp.length)return '';return '<div class="note" style="margin-top:10px">Which version is it?</div><div class="vars">'+vs.map(([k,v])=>'<button type="button" data-var="'+esc(k)+'" aria-pressed="'+(k===cur)+'">'+esc(VARL[k]||k)+' '+$$(v.marketPrice??v.midPrice)+'</button>').join('')+'</div>'+(sp.length?'<div class="note" style="margin:8px 0 4px">Special versions with no US price in the database (check the price, then type it in when you take it in):</div><div class="vars">'+sp.join('')+'</div>':'')}
 
 async function openCatalog(cid){
   const own=S.items.filter(i=>i.tcg===cid);if(own.length===1){openItem(own[0]);return}
@@ -463,9 +466,7 @@ function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scroll
   if(i.tcg&&p.at!==today()&&navigator.onLine&&!quiet&&!i.slab)refreshItem(i).then(r=>{if(cur===i&&r&&r.ok){openItem(i,true);toast('Price refreshed')}else if(cur===i&&r&&r.skipped)$('#pmsg').textContent='The database price is far from your saved price, so it was not applied. Tap Refresh price to apply it anyway.'}).catch(()=>{});
 }
 async function loadVars(i){try{const c=await cardById(i.tcg);if(!c||cur!==i)return;const p=S.prices[i.id]||{};const vs=tcgVars(c);
-  // special printings (cosmos holo, stamped promos...) that TCGdex lists without a US price
-  const sp=(c.variants_detailed||[]).filter(v=>(v.foil||(v.stamp&&v.stamp.length))&&!(v.pricing&&v.pricing.tcgplayer)).map(v=>{const lab=[v.foil?v.foil+' '+(v.type||''):v.type,(v.stamp&&v.stamp.length?v.stamp.join(' ')+' stamp':'')].filter(Boolean).join(', ');const cm=v.pricing&&v.pricing.cardmarket;const tp=v.thirdParty&&v.thirdParty.tcgplayer;
-    return '<a class="btn" target="_blank" rel="noopener" href="'+(tp?'https://www.tcgplayer.com/product/'+tp:'https://www.pricecharting.com/search-products?type=prices&q='+encodeURIComponent(c.name+' '+c.localId+' '+lab))+'">'+esc(lab.replace(/^./,x=>x.toUpperCase()))+(cm&&isN(cm.trend)&&cm.trend>0?' · EU €'+cm.trend.toFixed(2):'')+' · check US price ↗</a>'});
+  const sp=specials(c);
   if(vs.length<2&&!sp.length)return;
   $('#varbox').innerHTML='<div class="card" style="margin-top:10px"><p class="why" style="margin:0">Which version is your copy? Prices for each:</p><div class="vars">'+vs.map(([k,v])=>'<button type="button" data-var="'+esc(k)+'" aria-pressed="'+(k===(p.variant||''))+'">'+esc(VARL[k]||k)+' '+$$(v.marketPrice??v.midPrice)+'</button>').join('')+'</div>'
    +(sp.length?'<p class="note" style="margin:8px 0 4px">Special versions with no US price in the database. If yours is one, check its price and type it under Edit this item:</p><div class="vars">'+sp.join('')+'</div>':'')+'</div>';
