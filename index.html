@@ -126,6 +126,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 #hits .noimg,.grid .noimg{aspect-ratio:63/88;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border:2px dashed #3a4152;border-radius:8px;color:#9aa3b2;font-size:12px}
+.vars a.btn{display:inline-block;padding:8px 10px;border:1px solid #3a4152;border-radius:8px;color:inherit;text-decoration:none;margin:3px;font-size:13px}
 </style>
 </head>
 <body>
@@ -133,7 +134,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v13</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v15</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -332,12 +333,16 @@ async function sets(){if(SETS)return SETS;const l=await api('/sets',24*7);SETS=n
 const isPocket=c=>/^(A\d|B\d|P-A)/.test(c.id||'')||/\/tcgp\//.test(c.image||'');// TCG Pocket (phone game) cards: not real cards
 const setOfId=id=>String(id||'').replace(/-[^-]+$/,'');
 const imgOf=(img,q)=>img?img+'/'+(q||'low')+'.webp':'';
-function tcgVars(c){return c&&c.pricing&&c.pricing.tcgplayer?Object.entries(c.pricing.tcgplayer).filter(([k,v])=>v&&typeof v==='object'&&isN(v.marketPrice??v.midPrice)):[]}
+// TCGdex (Dec 2026) keeps US prices per printing in variants_detailed[].pricing; the top-level pricing is just the first printing.
+function tcgAll(c){if(!c)return null;if(c._tp)return c._tp;const tp={},cm={};let up=null;const srcs=[c.pricing].concat((c.variants_detailed||[]).filter(v=>!v.stamp||!v.stamp.length).map(v=>v.pricing),(c.variants_detailed||[]).map(v=>v.pricing));
+  for(const p of srcs){if(!p)continue;if(p.tcgplayer){up=up||p.tcgplayer.updated;for(const [k,v] of Object.entries(p.tcgplayer))if(v&&typeof v==='object'&&isN(v.marketPrice??v.midPrice)&&!tp[k])tp[k]=v}if(p.cardmarket&&!cm.idProduct)Object.assign(cm,p.cardmarket)}
+  return c._tp={tp,cm,updated:up}}
+function tcgVars(c){const a=tcgAll(c);return a?Object.entries(a.tp):[]}
 function pickVar(c,fin){const vs=tcgVars(c);if(!vs.length)return null;const want={holo:'holofoil',reverse:'reverse-holofoil',normal:'normal'}[fin]||fin;
   return vs.find(([k])=>k===want)||(fin?null:(vs.find(([k])=>k==='holofoil')||vs.find(([k])=>k==='normal')||vs[0]))}
-function priceFrom(c,fin){const v=pickVar(c,fin);if(!v)return null;const [k,p]=v;const cm=c.pricing.cardmarket||{};
+function priceFrom(c,fin){const v=pickVar(c,fin);if(!v)return null;const [k,p]=v;const cm=tcgAll(c).cm||{};
   const hol=k!=='normal';const a7=cm[hol?'avg7-holo':'avg7']??cm.avg7,a30=cm[hol?'avg30-holo':'avg30']??cm.avg30;
-  return{market:+(p.marketPrice??p.midPrice),low:p.lowPrice??null,mid:p.midPrice??null,high:p.highPrice??null,variant:k,pid:p.productId||null,cm7:isN(a7)?a7:null,cm30:isN(a30)?a30:null,updated:c.pricing.tcgplayer.updated||null}}
+  return{market:+(p.marketPrice??p.midPrice),low:p.lowPrice??null,mid:p.midPrice??null,high:p.highPrice??null,variant:k,pid:p.productId||null,cm7:isN(a7)?a7:null,cm30:isN(a30)?a30:null,updated:tcgAll(c).updated||null}}
 async function cardById(id,fresh){if(fresh)mem.delete('pbc:/cards/'+id);return api('/cards/'+encodeURIComponent(id),fresh?0:6)}
 function savePrice(i,pf,force){
   const p=S.prices[i.id]||(S.prices[i.id]={});const old=isN(p.market)?p.market:market(i);
@@ -457,8 +462,13 @@ function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scroll
   if(i.tcg&&navigator.onLine)loadVars(i);
   if(i.tcg&&p.at!==today()&&navigator.onLine&&!quiet&&!i.slab)refreshItem(i).then(r=>{if(cur===i&&r&&r.ok){openItem(i,true);toast('Price refreshed')}else if(cur===i&&r&&r.skipped)$('#pmsg').textContent='The database price is far from your saved price, so it was not applied. Tap Refresh price to apply it anyway.'}).catch(()=>{});
 }
-async function loadVars(i){try{const c=await cardById(i.tcg);if(!c||cur!==i)return;const p=S.prices[i.id]||{};const vs=tcgVars(c);if(vs.length<2)return;
-  $('#varbox').innerHTML='<div class="card" style="margin-top:10px"><p class="why" style="margin:0">Which version is your copy? Prices for each:</p><div class="vars">'+vs.map(([k,v])=>'<button type="button" data-var="'+esc(k)+'" aria-pressed="'+(k===(p.variant||''))+'">'+esc(VARL[k]||k)+' '+$$(v.marketPrice??v.midPrice)+'</button>').join('')+'</div></div>';
+async function loadVars(i){try{const c=await cardById(i.tcg);if(!c||cur!==i)return;const p=S.prices[i.id]||{};const vs=tcgVars(c);
+  // special printings (cosmos holo, stamped promos...) that TCGdex lists without a US price
+  const sp=(c.variants_detailed||[]).filter(v=>(v.foil||(v.stamp&&v.stamp.length))&&!(v.pricing&&v.pricing.tcgplayer)).map(v=>{const lab=[v.foil?v.foil+' '+(v.type||''):v.type,(v.stamp&&v.stamp.length?v.stamp.join(' ')+' stamp':'')].filter(Boolean).join(', ');const cm=v.pricing&&v.pricing.cardmarket;const tp=v.thirdParty&&v.thirdParty.tcgplayer;
+    return '<a class="btn" target="_blank" rel="noopener" href="'+(tp?'https://www.tcgplayer.com/product/'+tp:'https://www.pricecharting.com/search-products?type=prices&q='+encodeURIComponent(c.name+' '+c.localId+' '+lab))+'">'+esc(lab.replace(/^./,x=>x.toUpperCase()))+(cm&&isN(cm.trend)&&cm.trend>0?' · EU €'+cm.trend.toFixed(2):'')+' · check US price ↗</a>'});
+  if(vs.length<2&&!sp.length)return;
+  $('#varbox').innerHTML='<div class="card" style="margin-top:10px"><p class="why" style="margin:0">Which version is your copy? Prices for each:</p><div class="vars">'+vs.map(([k,v])=>'<button type="button" data-var="'+esc(k)+'" aria-pressed="'+(k===(p.variant||''))+'">'+esc(VARL[k]||k)+' '+$$(v.marketPrice??v.midPrice)+'</button>').join('')+'</div>'
+   +(sp.length?'<p class="note" style="margin:8px 0 4px">Special versions with no US price in the database. If yours is one, check its price and type it under Edit this item:</p><div class="vars">'+sp.join('')+'</div>':'')+'</div>';
   $('#varbox').querySelectorAll('[data-var]').forEach(b=>b.onclick=()=>{const k=b.dataset.var;i.finish=k;const pf=priceFrom(c,k);if(pf)savePrice(i,pf,true);save();openItem(i,true);toast('Set to '+(VARL[k]||k))})}catch(e){}}
 function bindItem(i){
   for(const b of document.querySelectorAll('#vbody [data-pay]'))b.addEventListener('click',()=>{sell(i,b.dataset.pay,+$('#sp').value||sticker(i));openItem(i,true)});
