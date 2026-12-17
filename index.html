@@ -556,10 +556,11 @@ async function liveOpen(){
       if(r){const key=r.num+'/'+(r.total||'');stat('Saw '+key+(lv.last===key?' ✓':'… hold still'));
         if(force||(lv.last===key&&++lv.seen>=1)||r.sure){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}const keep=document.createElement('canvas');keep.width=c.width;keep.height=c.height;keep.getContext('2d').drawImage(c,0,0);liveClose();showCardHits(keep,r);return}
         if(lv.last!==key){lv.last=key;lv.seen=0}}
-      else if(force){stat('Couldn\'t read it. Move a little closer, tilt to remove glare, or tap Type it.')}
+      else{stat('Looking… reads: '+(OCRLAST.slice(0,40)||'(nothing)'))}if(!r&&force){stat('Couldn\'t read it (saw: '+(OCRLAST.slice(0,40)||'nothing')+'). Move a little closer, tilt to remove glare, or tap Type it.')}
     }catch(e){}if(lv)lv.ocrBusy=false}
 }
 function liveClose(){if(!lv)return;clearInterval(lv.t);clearInterval(lv.ot);try{lv.st.getTracks().forEach(t=>t.stop())}catch(e){}lv.o.remove();lv=null}
+if(/[?&]ocrtest=/.test(location.search))(async()=>{const id=location.search.match(/ocrtest=([^&]+)/)[1];const out=document.createElement('pre');out.id='ocrout';out.style.cssText='white-space:pre-wrap;color:#fff;font-size:12px';document.querySelector('main').prepend(out);try{const c=await api('/cards/'+id,1);const im=await new Promise((ok,no)=>{const x=new Image();x.crossOrigin='anonymous';x.onload=()=>ok(x);x.onerror=no;x.src=c.image+'/high.webp'});const cv=document.createElement('canvas');const k=Math.min(1,700/im.naturalWidth);cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const t0=Date.now();const r1=await readNumber(cv,false);const a1=OCRLAST;const r2=r1||await readNumber(cv,true);out.textContent='OCRTEST '+id+' size '+cv.width+'x'+cv.height+'\nquick: '+JSON.stringify(r1)+' raw: '+a1+'\nfinal: '+JSON.stringify(r2)+' raw: '+OCRLAST+'\nms '+(Date.now()-t0)}catch(e){out.textContent='OCRTEST error '+e}})();
 $('#camb').addEventListener('click',()=>{$('#scanmsg').textContent='';liveOpen()});
 $('#picb').addEventListener('click',()=>$('#pic').click());
 $('#pic').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -580,11 +581,11 @@ function region(c,x0,y0,x1,y1,targetH,inv){const W=c.width,H=c.height,sx=x0*W,sy
   const d=g.getImageData(0,0,o.width,o.height),a=d.data,n=a.length/4,hist=new Array(256).fill(0);for(let p=0;p<a.length;p+=4){const l=(.299*a[p]+.587*a[p+1]+.114*a[p+2])|0;a[p]=l;hist[l]++}
   let sum=0;for(let t=0;t<256;t++)sum+=t*hist[t];let sB=0,wB=0,best=0,th=128;for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,bw=wB*wF*(mB-mF)*(mB-mF);if(bw>best){best=bw;th=t}}
   for(let p=0;p<a.length;p+=4){let v=a[p]<=th?0:255;if(inv)v=255-v;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}g.putImageData(d,0,0);return o}
-let OCRP=null;
+let OCRP=null,OCRLAST='';
 async function readNumber(c,thorough){const w=await ocrWarm();if(!OCRP){await w.setParameters({tessedit_char_whitelist:'0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ ',tessedit_pageseg_mode:'11'});OCRP=1}
   const st=await sets().catch(()=>null),totals=new Set();if(st)for(const x of st.values())if(x.cardCount){totals.add(x.cardCount.official);totals.add(x.cardCount.total)}
   const boxes=[[0,.86,.55,.995],[.45,.86,1,.995]];if(thorough)boxes.push([0,.80,1,1]);
-  for(const inv of thorough?[false,true]:[false])for(const bx of boxes){const r=await w.recognize(region(c,...bx,thorough?200:150,inv));const f=findNumbers(String(r.data.text||'').toUpperCase());
+  for(const inv of thorough?[false,true]:[false])for(const bx of boxes){const r=await w.recognize(region(c,...bx,thorough?200:150,inv));OCRLAST=String(r.data.text||'').replace(/\s+/g,' ').trim();const f=findNumbers(OCRLAST.toUpperCase());
     for(const x of f){const tn=x.total?+String(x.total).replace(/\D/g,''):null;if(x.promo||!st||(tn&&totals.has(tn))){x.sure=!!(tn&&totals.has(tn)&&+String(x.num).replace(/\D/g,'')<=tn+120&&r.data.confidence>70);return x}}}
   return null}
 function findNumbers(txt){const out=[];const t=txt.replace(/[|\\]/g,'/').replace(/(\d{2,3})\s?[IL](\d{2,3})(?!\d)/g,'$1/$2').replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0').replace(/(?<=\d)[Il](?=\d)/g,'1');
