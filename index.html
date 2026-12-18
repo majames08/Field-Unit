@@ -143,7 +143,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v26</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v27</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -521,16 +521,35 @@ function bindEdit(i){
 }
 
 /* ============ take into inventory ============ */
+// typical US MSRP by product kind (TPCi case prices / retail, 2025-26). null = no standard retail price.
+function msrpOf(name){const n=String(name||'');if(/case|display case/i.test(n)&&!/booster display/i.test(n))return null;if(/costco|sam'?s club|bj'?s/i.test(n))return null;
+  const T=[[/pokemon center elite trainer box/i,59.99],[/elite trainer box/i,49.99],[/booster bundle/i,26.94],[/booster (box|display)/i,161.64],[/ultra.premium collection/i,119.99],[/build (&|and) battle (box|kit)/i,21.99],[/3.pack blister|three.pack/i,13.99],[/sleeved booster pack/i,4.99],[/booster pack/i,4.49]];
+  for(const [r,v] of T)if(r.test(n))return v;return null}
+// market change over ~90 days from the weekly price history the index job keeps
+function sealTrend(pid){const H=SEALHIST;if(!H||!pid)return null;const v=H.m[String(pid)];if(!v)return null;let last=-1;for(let k=v.length-1;k>=0;k--)if(v[k]!=null){last=k;break}if(last<0)return null;
+  const t=Date.parse(H.d[last]);let k0=-1;for(let k=0;k<last;k++)if(v[k]!=null){k0=k;if(t-Date.parse(H.d[k])<=92*864e5)break}
+  if(k0<0)return {since:H.d[last],first:v[last],chg:null,days:0};const days=Math.round((t-Date.parse(H.d[k0]))/864e5);return {since:H.d[k0],first:v[k0],chg:(v[last]-v[k0])/v[k0],days}}
+function retailLinks(name){const q=encodeURIComponent(String(name||'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/^costco\s+/i,'pokemon '));return '<div class="links"><a href="https://www.costco.com/s?keyword='+q+'" target="_blank" rel="noopener">Costco</a><a href="https://www.target.com/s?searchTerm='+q+'" target="_blank" rel="noopener">Target</a><a href="https://www.walmart.com/search?q='+q+'" target="_blank" rel="noopener">Walmart</a><a href="https://www.pricecharting.com/search-products?type=prices&q='+q+'" target="_blank" rel="noopener">PriceCharting (price history)</a></div>'}
+function sealInfoHTML(p){const rec=p.tcgp&&SEALPID[p.tcgp];const m=rec&&rec.m||+p.price||null;const ms=msrpOf(p.name);const tr=sealTrend(p.tcgp);
+  const trTxt=tr&&tr.chg!==null?(tr.chg>=0?'+':'')+Math.round(tr.chg*100)+'%':'—';
+  const trNote=!tr?'No price history for this product yet.':tr.chg===null?'Price tracking started '+tr.since+'. The 90-day change fills in as weekly prices come in; use PriceCharting below for older history.':'Since '+tr.since+' ('+tr.days+' days): '+$$(tr.first)+' then, '+$$(m)+' now.';
+  return '<div class="card"><div class="t" style="font-size:17px">'+esc(p.name||'Sealed product')+'</div><div class="note">'+esc(p.set||'')+'</div>'
+   +'<div class="hstats"><div><span>Market (TCGplayer)</span><b>'+(m?$$(m):'—')+'</b></div><div><span>90-day change</span><b>'+trTxt+'</b></div><div><span>Retail (MSRP)</span><b>'+(ms?$$(ms):'—')+'</b></div></div>'
+   +'<p class="note" style="margin:6px 0 0">'+esc(trNote)+(ms?' MSRP is the typical US price for this kind of product.':' This product has no standard retail price (store exclusive or case): check the store below.')+(m&&ms?' Market is '+Math.round(m/ms*100)+'% of retail.':'')+'</p>'
+   +retailLinks(p.name)+'</div>'}
 function openAdd(p={}){openShell('Take into inventory');
-  $('#vbody').innerHTML='<div class="card"><div class="t">Take into inventory</div>'
+  const sealed=p.type==='Sealed',ms=sealed?msrpOf(p.name):null,mk=+p.price||null;
+  $('#vbody').innerHTML=(sealed&&p.name?sealInfoHTML(p):'')+'<div class="card"><div class="t">Take into inventory</div>'
+   +(sealed?'<p class="why" style="margin:4px 0 0">What did you pay for each?</p><div class="vars" id="apaid">'+(ms?'<button type="button" data-paid="'+ms+'">Retail '+$$(ms)+'</button>':'')+(mk?'<button type="button" data-paid="'+mk+'">Market '+$$(mk)+'</button>':'')+'<button type="button" data-paid="">Other price</button><button type="button" data-paid="0">Free / pulled</button></div>':'')
    +'<div class="row"><div style="flex-basis:100%"><label for="an">Name</label><input id="an" value="'+esc(p.name||'')+'" placeholder="e.g. Umbreon VMAX (Alt Art)"></div></div>'
-   +'<div class="row"><div><label for="as">Set</label><input id="as" value="'+esc(p.set||'')+'"></div><div><label for="anum">Number</label><input id="anum" value="'+esc(p.num||'')+'" placeholder="215/203"></div></div>'
+   +'<div class="row"'+(sealed?' style="display:none"':'')+'><div><label for="as">Set</label><input id="as" value="'+esc(p.set||'')+'"></div><div><label for="anum">Number</label><input id="anum" value="'+esc(p.num||'')+'" placeholder="215/203"></div></div>'
    +'<div class="row"><div><label for="at">Type</label><select id="at"><option'+(p.type==='Single'||!p.type?' selected':'')+'>Single</option><option'+(p.type==='Sealed'?' selected':'')+'>Sealed</option></select></div><div><label for="aq">Quantity</label><input id="aq" type="number" inputmode="numeric" value="'+(p.qty||1)+'" min="1"></div></div>'
-   +'<div class="row"><div style="flex-basis:100%"><label for="acond">Condition</label><select id="acond">'+CONDS.slice(1).map(([v,l])=>'<option value="'+v+'"'+(+v===(p.cond||1)?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div>'
-   +'<div class="row"><div><label for="am">Near Mint market each ($)</label><input id="am" type="number" inputmode="decimal" value="'+(p.price||'')+'"></div><div><label for="ac">You paid each ($)</label><input id="ac" type="number" inputmode="decimal" value="'+(p.cost||'')+'" placeholder="0 if pulled"></div></div>'
-   +(p.tcg?'<p class="note">Linked to the card database, so prices update by themselves.</p>':'<p class="note">Tip: search the card on the Scan tab first and tap "Take into inventory" there, so it gets live prices.</p>')
+   +'<div class="row"'+(sealed?' style="display:none"':'')+'><div style="flex-basis:100%"><label for="acond">Condition</label><select id="acond">'+CONDS.slice(1).map(([v,l])=>'<option value="'+v+'"'+(+v===(p.cond||1)?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div>'
+   +'<div class="row"><div><label for="am">'+(sealed?'Market each ($)':'Near Mint market each ($)')+'</label><input id="am" type="number" inputmode="decimal" value="'+(p.price||'')+'"></div><div><label for="ac">You paid each ($)</label><input id="ac" type="number" inputmode="decimal" value="'+(p.cost||'')+'" placeholder="0 if pulled"></div></div>'
+   +(p.tcgp?'<p class="note">Linked to TCGplayer, so Update all prices keeps it current.</p>':sealed?'':p.tcg?'<p class="note">Linked to the card database, so prices update by themselves.</p>':'<p class="note">Tip: search the card on the Scan tab first and tap "Take into inventory" there, so it gets live prices.</p>')
    +'<div class="row"><button class="pri" id="asave">Add to inventory</button><button id="acancel">Cancel</button></div></div>';
   $('#acancel').onclick=closeView;
+  $('#apaid')?.addEventListener('click',e=>{const b=e.target.closest('[data-paid]');if(!b)return;$('#apaid').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#ac').value=b.dataset.paid;if(b.dataset.paid==='')$('#ac').focus()});
   $('#asave').onclick=()=>{const name=$('#an').value.trim();if(!name){toast('Type a name');return}const cond=+$('#acond').value||1,m=+$('#am').value||0,q=Math.max(1,parseInt($('#aq').value)||1);
     const ex=p.tcg&&S.items.find(i=>i.tcg===p.tcg&&(i.finish||'')===(p.finish||'')&&!i.cond&&cond===1&&!i.slab);
     if(ex){ex.qty=qty(ex)+q;addLog({kind:'add',what:ex.name,amt:0,item:ex.id,n:q});save();toast('Added '+q+' to your existing '+ex.name);openItem(ex);return}
@@ -654,7 +673,7 @@ function cropToCard(c){// photo picked from gallery: keep the central card-shape
 /* ============ picture matching (fingerprints in cards-index.json, built by tools/build_index.py) ============ */
 // barcodes TCGplayer doesn't list yet (from retailer listings, Dec 2026): UPC -> TCGplayer product id
 const EXTRAUPC={'196214165823':712097,'196214165809':712102,'196214132474':668496,'196214141506':668541,'196214131613':668541};
-const FPW=64,FPH=88,FART=[4,8,60,48];let FPIDX=null,ALTIMG={},SEALUPC={},SEALPID={};
+const FPW=64,FPH=88,FART=[4,8,60,48];let FPIDX=null,ALTIMG={},SEALUPC={},SEALPID={},SEALHIST=null;
 const DCTM={};function dctM(n){if(DCTM[n])return DCTM[n];const m=[];for(let k=0;k<8;k++){const r=new Float64Array(n);for(let i=0;i<n;i++)r[i]=Math.cos(Math.PI*(2*i+1)*k/(2*n));m.push(r)}return DCTM[n]=m}
 function phash(g,w,h){const A=dctM(h),B=dctM(w),f=[];const t=[];for(let k=0;k<8;k++){const row=new Float64Array(w);for(let x=0;x<w;x++){let s=0;for(let y=0;y<h;y++)s+=A[k][y]*g[y*w+x];row[x]=s}t.push(row)}
   for(let k=0;k<8;k++)for(let l=0;l<8;l++){let s=0;for(let x=0;x<w;x++)s+=t[k][x]*B[l][x];f.push(s)}
@@ -671,7 +690,7 @@ function fpRGB(rgb){const g=new Float64Array(FPW*FPH);for(let i=0;i<FPW*FPH;i++)
     col[k++]=Math.min(15,(r/n|0)>>4);col[k++]=Math.min(15,(gg/n|0)>>4);col[k++]=Math.min(15,(b/n|0)>>4)}
   return {w:phash(g2,32,44),a:phash(ga,aw,ah),col}}
 function fpHex(f){const h=v=>v.toString(16).padStart(8,'0');return [h(f.w[0])+h(f.w[1]),h(f.a[0])+h(f.a[1]),Array.from(f.col,v=>v.toString(16)).join('')]}
-async function fpIndex(){if(FPIDX)return FPIDX;FPIDX=(async()=>{const r=await fetch('cards-index.json',{cache:'no-cache'});if(!r.ok)throw new Error('no index');const j=await r.json();ALTIMG=j.alt||{};for(const x of j.sealed||[]){const rec={pid:x[0],name:x[1],set:x[2],m:x[3]};SEALPID[x[0]]=rec;for(const u of x[4]||[])SEALUPC[u.replace(/^0+/,'')]=rec}for(const [u,pid] of Object.entries(EXTRAUPC))if(SEALPID[pid]&&!SEALUPC[u])SEALUPC[u]=SEALPID[pid];const n=j.cards.length;
+async function fpIndex(){if(FPIDX)return FPIDX;FPIDX=(async()=>{const r=await fetch('cards-index.json',{cache:'no-cache'});if(!r.ok)throw new Error('no index');const j=await r.json();ALTIMG=j.alt||{};SEALHIST=j.sh||null;for(const x of j.sealed||[]){const rec={pid:x[0],name:x[1],set:x[2],m:x[3]};SEALPID[x[0]]=rec;for(const u of x[4]||[])SEALUPC[u.replace(/^0+/,'')]=rec}for(const [u,pid] of Object.entries(EXTRAUPC))if(SEALPID[pid]&&!SEALUPC[u])SEALUPC[u]=SEALPID[pid];const n=j.cards.length;
   const ids=new Array(n),H=new Uint32Array(n*4),C=new Uint8Array(n*48);j.cards.forEach((x,i)=>{ids[i]=x[0];H[i*4]=parseInt(x[1].slice(0,8),16);H[i*4+1]=parseInt(x[1].slice(8),16);H[i*4+2]=parseInt(x[2].slice(0,8),16);H[i*4+3]=parseInt(x[2].slice(8),16);for(let k=0;k<48;k++)C[i*48+k]=parseInt(x[3][k],16)});
   return {n,ids,H,C}})();FPIDX.catch(()=>{FPIDX=null});return FPIDX}
 const pc=v=>{v=v-((v>>>1)&0x55555555);v=(v&0x33333333)+((v>>>2)&0x33333333);return(((v+(v>>>4))&0xF0F0F0F)*0x1010101)>>>24};

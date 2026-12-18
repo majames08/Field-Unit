@@ -100,7 +100,34 @@ try:
     print('sealed products', len(SEALED), 'with UPC', sum(1 for x in SEALED if x[4]), flush=True)
 except Exception as e:
     print('sealed failed', e, flush=True)
-json.dump({'v': 1, 'w': W, 'h': H, 'alt': ALT, 'sealed': SEALED, 'cards': out}, open('cards-index.json', 'w'), separators=(',', ':'))
+# sealed price history: one snapshot per run (weekly), kept for about 6 months.
+# TCGCSV's own price archive is offline, so the history is built up here.
+SH = {'d': [], 'm': {}}
+try:
+    SH = json.load(open('cards-index.json')).get('sh') or SH
+except Exception:
+    pass
+if SEALED:
+    day = time.strftime('%Y-%m-%d')
+    if SH['d'] and SH['d'][-1] == day:
+        k = len(SH['d']) - 1
+    else:
+        SH['d'].append(day)
+        k = len(SH['d']) - 1
+        for v in SH['m'].values():
+            v.append(None)
+    for x in SEALED:
+        if x[3]:
+            v = SH['m'].setdefault(str(x[0]), [None] * len(SH['d']))
+            v[k] = x[3]
+    KEEP = 27
+    if len(SH['d']) > KEEP:
+        cut = len(SH['d']) - KEEP
+        SH['d'] = SH['d'][cut:]
+        SH['m'] = {pid: v[cut:] for pid, v in SH['m'].items()}
+    SH['m'] = {pid: v for pid, v in SH['m'].items() if any(y is not None for y in v)}
+    print('sealed history snapshots', len(SH['d']), flush=True)
+json.dump({'v': 1, 'w': W, 'h': H, 'alt': ALT, 'sealed': SEALED, 'sh': SH, 'cards': out}, open('cards-index.json', 'w'), separators=(',', ':'))
 
 # --- accuracy check: perturbed high-res pictures, matched like the app does ---
 idx = {r[0]: i for i, r in enumerate(out)}
