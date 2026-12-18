@@ -27,7 +27,7 @@ header .leds i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,
 header .leds i:nth-child(1){background:#ff5a5a}header .leds i:nth-child(2){background:var(--trim)}header .leds i:nth-child(3){background:#35d07f}
 header small{display:block;color:#cfe0ff;font-size:12px}
 #net{margin-left:auto;font-size:12px;color:#cfe0ff}
-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 10px 10px;background:var(--shell);position:sticky;top:0;z-index:5;box-shadow:0 8px 10px -8px rgba(0,0,0,.55)}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px 10px 10px;background:var(--shell);position:sticky;top:0;z-index:5;box-shadow:0 8px 10px -8px rgba(0,0,0,.55)}
 nav a{text-align:center;padding:9px 4px;border-radius:10px;background:#0f1a33;color:#cfe0ff;font-weight:700;font-size:14px;min-height:42px;text-decoration:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.18)}
 nav a[aria-current]{background:var(--trim);color:#1b1404}
 main{background:var(--bg);margin:6px 10px 20px;border-radius:18px;border:6px solid #07090d;box-shadow:0 0 0 4px var(--bezel),0 14px 30px rgba(0,0,0,.4);padding:16px;max-width:760px}
@@ -91,6 +91,13 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:500;min-height:44px;dis
 /* card view overlay */
 #view:not(:empty){position:fixed;inset:0;z-index:20;overflow-y:auto;background:var(--bg);padding:0 14px 48px;-webkit-overflow-scrolling:touch}
 #view .inner{max-width:720px;margin:0 auto}
+#v-buy{display:none}
+#v-buy.open{display:block;position:fixed;inset:0;z-index:30;overflow-y:auto;background:var(--bg);padding:0 14px 48px;-webkit-overflow-scrolling:touch}
+#v-buy.open>*{max-width:720px;margin-left:auto;margin-right:auto}
+.qrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:#161b26}
+.qrow button{min-width:56px;min-height:52px;font-size:26px;font-weight:700;padding:0}
+.qrow b{font-size:28px;display:block;text-align:center}.qrow span{display:block;text-align:center;color:var(--mut);font-size:13px}
+.acts3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.acts3 button{min-height:52px}
 .topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 10px) 0 10px;background:var(--bg)}
 .topbar span{color:var(--mut);font-size:13px}
 .hero{display:grid;grid-template-columns:130px 1fr;gap:14px;align-items:start;margin-top:4px}
@@ -136,10 +143,10 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v23</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v24</span>
 </header>
 <nav>
-<a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
+<a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
 </nav>
 <main>
 
@@ -164,27 +171,23 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <div class="card"><div class="row" style="margin-top:0"><button type="button" class="pri" id="upall">Update all prices</button><button type="button" id="addnew">+ Take in a new item</button></div><p class="note" id="upmsg"></p></div>
 
 <div id="invsum" class="hstats"></div>
+<p class="why" id="plansum"></p>
 <div class="row"><input id="invq" type="search" placeholder="Filter by name, set or number" autocomplete="off"></div>
 <div class="chips" id="invf"></div>
 <div class="row"><select id="invs" aria-label="Sort"><option value="val">Sort: total value</option><option value="price">Sort: price each</option><option value="qty">Sort: quantity</option><option value="trend">Sort: 90-day change</option><option value="name">Sort: name</option></select></div>
-<p class="note">Tap an item for its full card. +1 adds one. Sell logs one sold at its sticker price.</p>
+<p class="note">Sorted by total value. Each row shows its sell/hold call. Tap an item to add, remove, sell or trade it.</p>
 <div id="invlist" class="list"></div>
-</section>
-
-<section id="v-plan">
-<h2>What to sell today</h2>
-<p class="why" id="plansum"></p>
-<div class="chips" id="planf"></div>
-<div class="key"><span><i class="bs"></i>sell today</span><span><i class="bl"></i>later shows</span><span><i class="bk"></i>keep back</span></div>
-<div id="planlist" class="list"></div>
 <details><summary>How the sell/hold rules work</summary>
 <p class="note">Sealed: each product gets an age group from its set. Out of print keeps about 60% back and sells up to half the rest per show. Recent keeps half. Current sets keep a quarter, since they can be re-bought at retail. A last copy of out-of-print product is always held. A price up more than 10% over 90 days holds one more back; down more than 10% releases one more. Sell price: out of print 112%, recent 108%, current 103% of market, loose packs market plus $1.50. Singles sell at the locked price where one is set, otherwise market. Cards marked "Grade with PSA" show as Hold.</p>
 </details>
 </section>
 
+
+
 <section id="v-buy">
-<h2>Offer calculator</h2>
-<p class="why">Enter the market price of what they're selling. Quote cash and credit together.</p>
+<div class="topbar"><button type="button" id="tfback">&#8249; Back</button><span>Trade for: they give you this</span></div>
+<h2 id="tfh">Offer</h2>
+<p class="why">Quote cash and trade credit together. Change the price or condition if needed.</p>
 <div class="seg" id="bkind"><button aria-pressed="true" data-k="single">Single</button><button aria-pressed="false" data-k="sealed">Sealed</button><button aria-pressed="false" data-k="graded">Graded</button></div>
 <div class="row"><input id="bname" placeholder="What is it? Name and number" autocomplete="off"><button type="button" id="bfind" style="flex:0 0 auto">Find price</button></div>
 <div id="bhits"></div>
@@ -192,7 +195,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <div><label for="bc">Condition</label><select id="bc"><option value="1">Near Mint</option><option value=".82">Lightly Played</option><option value=".67">Moderately Played</option><option value=".45">Heavily Played</option><option value=".32">Damaged</option></select></div></div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink);font-size:15px;min-height:44px"><input type="checkbox" id="bhot" style="width:22px;min-height:22px;flex:none"> Hot list: 151, Prismatic Evolutions, Evolving Skies or Shining Fates sealed or chase card that's selling faster than usual</label>
 <div id="offer"></div>
-<label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink);font-size:16px;min-height:44px"><input type="checkbox" id="binv" checked style="width:22px;min-height:22px;flex:none"> Also take it into inventory</label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink);font-size:16px;min-height:44px"><input type="checkbox" id="binv" checked style="width:22px;min-height:22px;flex:none"> Add it to my inventory</label>
 <div class="row"><div><label for="bpaid">Amount paid ($)</label><input id="bpaid" type="number" inputmode="decimal" placeholder="the offer"></div></div>
 <div class="row"><button class="pri" id="logcash">Bought for cash</button><button id="logcred">Paid in trade credit</button></div>
 <p class="note">Rates: singles cash 50 to 75% and credit 70 to 90% by value; sealed cash 70 to 75%, credit 85%; graded slabs cash 75 to 80%, credit 85 to 90% of recent sales; hot list cash 85 to 90%, credit 90%, capped at $1,500 of hot-list cash per show. Worn cards: 50 to 60% cash and 65 to 70% credit of the price for their condition.</p>
@@ -374,11 +377,11 @@ function lineSVG(s,W,H,axes){if(s.length<2)return '';const P=4,t0=s[0][0],t1=s[s
    +(axes?'<text x="'+P+'" y="'+(H-2)+'" fill="#8b93a1" font-size="11">'+mo(t0)+'</text><text x="'+(W-P)+'" y="'+(H-2)+'" fill="#8b93a1" font-size="11" text-anchor="end">'+mo(t1)+'</text>':'')+'</svg>'}
 
 /* ============ navigation ============ */
-const TABS=['scan','inv','plan','buy','cash','setup'];
+const TABS=['scan','inv','cash','setup'];
 function go(v){if(!TABS.includes(v))v='scan';for(const s of document.querySelectorAll('main section'))s.classList.toggle('on',s.id==='v-'+v);for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===v);
   if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
-  if(v==='inv')renderInv();if(v==='plan')renderPlan();if(v==='cash')renderCash();if(v==='inv')renderValue();if(v==='buy')calc()}
-for(const a of document.querySelectorAll('nav a'))a.addEventListener('click',e=>{e.preventDefault();closeView();go(a.dataset.v)});
+  if(v==='inv')renderInv();if(v==='cash')renderCash();if(v==='inv')renderValue()}
+for(const a of document.querySelectorAll('nav a'))a.addEventListener('click',e=>{e.preventDefault();closeTF();closeView();go(a.dataset.v)});
 function net(){$('#net').textContent=navigator.onLine?'':'Offline: saved prices only'}
 addEventListener('online',net);addEventListener('offline',net);
 
@@ -440,11 +443,11 @@ async function openCatalog(cid){
      +'<div class="hstats"><div><span>TCGplayer low</span><b>'+(pf&&isN(pf.low)?$$(pf.low):'—')+'</b></div><div><span>Mid</span><b>'+(pf&&isN(pf.mid)?$$(pf.mid):'—')+'</b></div><div><span>EU 7d vs 30d</span><b>'+(ct!==null?(ct>=0?'+':'')+Math.round(ct*100)+'%':'—')+'</b></div></div>'
      +(own.length?'<div class="warn">You have '+own.length+' stock entries linked to this card. Open them from Inventory.</div>':'<div class="card"><span class="verdict v-check">Not in your stock</span>'
      +(o?(o.bulk?'<p class="why">Bulk: under $2.</p>':'<div class="nums"><div><span>Cash offer</span><b>'+D(cashOf(o))+(o.cash[1]!==o.cash[0]?' to '+D(o.m*o.cash[1]):'')+'</b></div><div><span>Trade credit</span><b>'+D(o.m*o.credit)+(o.credit2?' to '+D(o.m*o.credit2):'')+'</b></div></div>'):'<p class="why">No TCGplayer price for this card. Check the links below.</p>')
-     +'<div class="row"><button class="pri" id="cbuy">Make an offer</button><button id="cadd">Take into inventory</button></div></div>')
+     +'<div class="qrow"><div style="flex:1"><b>0</b><span>in inventory</span></div></div><div class="acts3"><button class="pri" id="cbuy">Trade for / buy</button><button id="cadd">+ Add to inventory</button></div></div>')
      +(pf&&pf.updated?'<p class="note">TCGplayer price updated '+esc(String(pf.updated).slice(0,10))+'.</p>':'')
      +priceLinks(c.name,c.localId+(c.set&&c.set.cardCount?'/'+c.set.cardCount.official:''),pf&&pf.pid);
     $('#vbody').querySelectorAll('[data-var]').forEach(b=>b.onclick=()=>{fin=b.dataset.var;draw()});
-    $('#cbuy')?.addEventListener('click',()=>{closeView();$('#bname').value=c.name+' '+c.localId;$('#bm').value=isN(m)?m:'';pendingBuy={tcg:c.id,name:c.name,set:c.set&&c.set.name,num:c.localId+(c.set&&c.set.cardCount?'/'+c.set.cardCount.official:''),finish:fin,img:c.image};go('buy')});
+    $('#cbuy')?.addEventListener('click',()=>{const nm=c.localId+(c.set&&c.set.cardCount?'/'+c.set.cardCount.official:'');openTF({kind:'single',label:c.name+' '+c.localId,m,pb:{tcg:c.id,name:c.name,set:c.set&&c.set.name,num:nm,finish:fin,img:c.image}})});
     $('#cadd')?.addEventListener('click',()=>{closeView();openAdd({name:c.name,set:c.set&&c.set.name,num:c.localId+(c.set&&c.set.cardCount?'/'+c.set.cardCount.official:''),type:'Single',price:isN(m)?m:'',tcg:c.id,finish:fin,img:c.image})});
   };draw();
 }
@@ -453,7 +456,9 @@ function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scroll
   const p=S.prices[i.id]||{},q=qty(i),m=market(i),s=sticker(i),pl=plan(i),o=offer(m,i.type==='Sealed'?'sealed':'single',1),tr=trend(i),ct=cmTrend(p);
   const img=thumbs[i.id]||(p.img?imgOf(p.img,'high'):'');
   $('#vbody').innerHTML='<div class="hero'+(img?'':' nopic')+'">'+(img?'<img src="'+esc(img)+'" alt="">':'')+'<div><div class="hn">'+esc(i.name)+'</div><div class="hs">'+esc([i.set,i.num,i.slab?i.slab.co+' '+i.slab.grade:i.type,i.lang&&i.lang!=='English'?i.lang:'',i.game&&i.game!=='Pokemon'?i.game:''].filter(Boolean).join(' · '))+'</div><div class="hp">'+D(s)+'<small>Your sticker'+(condL(i)?' · '+esc(condL(i)):'')+' · market '+$$(m)+(i.locked?' (NM '+$$(i.nm||m)+')':'')+'</small></div></div></div>'
-   +'<div class="hstats"><div><span>You hold</span><b>'+q+'</b></div><div><span>90-day change</span><b>'+(tr!==null?(tr>=0?'+':'')+Math.round(tr*100)+'%':'—')+'</b></div><div><span>EU 7d vs 30d</span><b>'+(ct!==null?(ct>=0?'+':'')+Math.round(ct*100)+'%':'—')+'</b></div></div>'
+   +'<div class="qrow"><button type="button" id="minus1" aria-label="Remove one"'+(q<=0?' disabled':'')+'>&minus;</button><div><b>'+q+'</b><span>in inventory</span></div><button type="button" id="take1" aria-label="Add one">+</button></div>'
+   +'<div class="acts3"><button type="button" class="pri" id="tfor">Trade for / buy</button><button type="button" data-pay="trade"'+(q<=0?' disabled':'')+'>Trade away</button></div>'
+   +'<div class="hstats"><div><span>Sticker</span><b>'+D(s)+'</b></div><div><span>90-day change</span><b>'+(tr!==null?(tr>=0?'+':'')+Math.round(tr*100)+'%':'—')+'</b></div><div><span>EU 7d vs 30d</span><b>'+(ct!==null?(ct>=0?'+':'')+Math.round(ct*100)+'%':'—')+'</b></div></div>'
    +'<div id="varbox"></div>'
    +'<div class="card"><span class="verdict v-'+pl.v+'">'+esc(pl.label)+'</span><p class="why">'+esc(pl.why)+'</p>'
    +'<div class="nums"><div><span>Lowest you accept</span><b>'+D(floorP(i))+'</b></div><div><span>Market'+(p.variant?' · '+esc(VARL[p.variant]||p.variant):'')+'</span><b>'+$$(m)+'</b></div>'
@@ -461,8 +466,8 @@ function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scroll
    +(i.type==='Sealed'&&age(i)==='current'?'<div style="grid-column:1/-1"><span>MSRP (still in print)</span><b>'+(i.msrp?$$(i.msrp):'Not set')+'</b></div>':'')+'</div>'
    +(i.notes?'<p class="why">Note: '+esc(i.notes)+'</p>':'')
    +'<div class="row"><div><label for="sp">Sold for ($)</label><input id="sp" type="number" inputmode="decimal" value="'+s+'"></div></div>'
-   +'<div class="row"><button class="y" data-pay="cash"'+(q<=0?' disabled':'')+'>Sold · cash</button><button class="card-pay" data-pay="card"'+(q<=0?' disabled':'')+'>Sold · card</button><button data-pay="trade"'+(q<=0?' disabled':'')+'>Traded away</button></div>'
-   +'<div class="row"><button id="take1">+1 into inventory</button>'+(i.tcg?'<button id="refresh">Refresh price</button>':'<button id="linkc">Link to card database</button>')+'</div><p class="note" id="pmsg">'+(i.tcg?'':i.type==='Sealed'?'Sealed products aren\'t in the free card database. Check the links below and type the price under Edit this item.':'Not linked yet, so no live price. Link it to get prices and a picture.')+'</p>'
+   +'<div class="row"><button class="y" data-pay="cash"'+(q<=0?' disabled':'')+'>Sold · cash</button><button class="card-pay" data-pay="card"'+(q<=0?' disabled':'')+'>Sold · card</button></div>'
+   +'<div class="row">'+(i.tcg?'<button id="refresh">Refresh price</button>':'<button id="linkc">Link to card database</button>')+'</div><p class="note" id="pmsg">'+(i.tcg?'':i.type==='Sealed'?'Sealed products aren\'t in the free card database. Check the links below and type the price under Edit this item.':'Not linked yet, so no live price. Link it to get prices and a picture.')+'</p>'
    +priceLinks(i.name,i.type==='Sealed'?'':i.num,p.pid)+'</div>'
    +chartBox(p)
    +(i.type!=='Sealed'?gradeHTML(i):'')
@@ -478,8 +483,10 @@ async function loadVars(i){try{const c=await cardById(i.tcg);if(!c||cur!==i)retu
    +(sp.length?'<p class="note" style="margin:8px 0 4px">Special versions with no US price in the database. If yours is one, check its price and type it under Edit this item:</p><div class="vars">'+sp.join('')+'</div>':'')+'</div>';
   $('#varbox').querySelectorAll('[data-var]').forEach(b=>b.onclick=()=>{const k=b.dataset.var;i.finish=k;const pf=priceFrom(c,k);if(pf)savePrice(i,pf,true);save();openItem(i,true);toast('Set to '+(VARL[k]||k))})}catch(e){}}
 function bindItem(i){
-  for(const b of document.querySelectorAll('#vbody [data-pay]'))b.addEventListener('click',()=>{sell(i,b.dataset.pay,+$('#sp').value||sticker(i));openItem(i,true)});
+  for(const b of document.querySelectorAll('#vbody [data-pay]'))b.addEventListener('click',()=>{sell(i,b.dataset.pay,+($('#sp')&&$('#sp').value)||sticker(i));openItem(i,true)});
   $('#take1').onclick=()=>{i.qty=qty(i)+1;addLog({kind:'add',what:i.name,amt:0,item:i.id});save();toast('Added 1. You hold '+qty(i));openItem(i,true)};
+  $('#minus1').onclick=()=>{if(qty(i)<=0)return;i.qty=qty(i)-1;addLog({kind:'add',what:'Removed: '+i.name,amt:0,item:i.id,n:-1});save();toast('Removed 1. You hold '+qty(i));openItem(i,true)};
+  $('#tfor').onclick=()=>{const p=S.prices[i.id]||{};openTF({kind:i.slab?'graded':i.type==='Sealed'?'sealed':'single',label:i.name+(i.num&&i.type!=='Sealed'?' '+i.num:''),m:i.slab?i.slab.price:(i.locked?(i.nm||market(i)):market(i)),pb:{item:i.id,name:i.name,tcg:i.tcg,finish:i.finish||''}})};
   $('#refresh')?.addEventListener('click',async()=>{$('#pmsg').innerHTML='<span class="spin"></span>Checking…';try{const r=await refreshItem(i,true);if(r.noprice)$('#pmsg').textContent='No TCGplayer price listed for this card.';else{openItem(i,true);toast('Price updated'+(r.old?' (was '+$$(r.old)+')':''))}}catch(e){$('#pmsg').textContent='Could not reach the card database.'}});
   $('#linkc')?.addEventListener('click',()=>linkFlow(i));
   bindGrade(i);bindEdit(i);
@@ -751,40 +758,31 @@ $('#upall').addEventListener('click',async()=>{if(upRun){upRun=false;return}cons
 
 /* ============ inventory tab ============ */
 let invF='all';
-const INVF=[['all','All'],['single','Singles'],['sealed','Sealed'],['graded','Graded'],['unlinked','Not linked'],['out','Sold out']];
+const INVF=[['all','All'],['sell','Sell today'],['hold','Hold'],['single','Singles'],['sealed','Sealed'],['graded','Graded'],['unlinked','Not linked'],['out','Sold out']];
 function renderInv(){
   $('#invf').innerHTML=INVF.map(([k,l])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(invF===k)+'">'+l+'</button>').join('');
   const t=$('#invq').value.toLowerCase().trim(),w=t.split(/\s+/).filter(Boolean),srt=$('#invs').value;
-  let L=S.items.filter(i=>{if(invF==='out')return qty(i)<=0;if(qty(i)<=0)return false;if(invF==='single')return i.type!=='Sealed';if(invF==='sealed')return i.type==='Sealed';if(invF==='graded')return !!i.slab;if(invF==='unlinked')return i.type!=='Sealed'&&!i.tcg;return true});
+  let L=S.items.filter(i=>{if(invF==='out')return qty(i)<=0;if(qty(i)<=0)return false;if(invF==='sell')return plan(i).n>0;if(invF==='hold')return plan(i).v==='hold';if(invF==='single')return i.type!=='Sealed';if(invF==='sealed')return i.type==='Sealed';if(invF==='graded')return !!i.slab;if(invF==='unlinked')return i.type!=='Sealed'&&!i.tcg;return true});
   if(w.length)L=L.filter(i=>{const h=(i.name+' '+i.set+' '+i.num).toLowerCase();return w.every(x=>h.includes(x))});
   const key={val:i=>-value(i),price:i=>-sticker(i),qty:i=>-qty(i),trend:i=>-(trend(i)??-9),name:i=>i.name.toLowerCase()}[srt];
   L.sort((a,b)=>{const x=key(a),y=key(b);return x<y?-1:x>y?1:0});
   const all=S.items.filter(i=>qty(i)>0);
   $('#invsum').innerHTML='<div><span>Items</span><b>'+all.length+'</b></div><div><span>Cards and products</span><b>'+all.reduce((a,i)=>a+qty(i),0)+'</b></div><div><span>Value</span><b>'+D(totalValue())+'</b></div>';
+  {const P=all.map(i=>[i,plan(i)]);const n=P.reduce((a,x)=>a+x[1].n,0),v=P.reduce((a,x)=>a+x[1].n*sticker(x[0]),0);$('#plansum').textContent='Sell today: up to '+n+' items, about '+D(v)+' at sticker. Tap "Sell today" to see them.'}
   $('#invlist').innerHTML=L.length?L.slice(0,300).map(i=>rowHTML(i,true)).join(''):'<p class="note">Nothing here.</p>';
 }
 $('#invf').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){invF=b.dataset.f;renderInv()}});
 $('#invq').addEventListener('input',renderInv);$('#invs').addEventListener('change',renderInv);
 $('#invlist').addEventListener('click',listClick);
 
-/* ============ plan tab ============ */
-let planF='all';
-function renderPlan(){
-  const F=[['all','All'],['sell','Sell today'],['hold','Hold'],['sealed','Sealed'],['single','Singles']];
-  $('#planf').innerHTML=F.map(([k,l])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(planF===k)+'">'+l+'</button>').join('');
-  let L=S.items.filter(i=>qty(i)>0).map(i=>({i,p:plan(i)}));
-  const sellN=L.reduce((a,x)=>a+x.p.n,0),sellV=L.reduce((a,x)=>a+x.p.n*sticker(x.i),0);
-  $('#plansum').textContent='Up to '+sellN+' items to put out today, about '+D(sellV)+' at sticker.';
-  if(planF==='sell')L=L.filter(x=>x.p.n>0);if(planF==='hold')L=L.filter(x=>x.p.v==='hold');if(planF==='sealed')L=L.filter(x=>x.i.type==='Sealed');if(planF==='single')L=L.filter(x=>x.i.type!=='Sealed');
-  L.sort((a,b)=>b.p.n*sticker(b.i)-a.p.n*sticker(a.i));
-  $('#planlist').innerHTML=L.map(({i,p})=>{const q=qty(i),later=Math.max(0,q-p.n-p.keep);return rowHTML(i).replace(/<\/div>$/,'<div class="bar">'+(p.n?'<i class="bs" style="flex:'+p.n+'">'+p.n+'</i>':'')+(later?'<i class="bl" style="flex:'+later+'">'+later+'</i>':'')+(p.keep?'<i class="bk" style="flex:'+p.keep+'">'+p.keep+'</i>':'')+'</div></div>')}).join('')||'<p class="note">Nothing in stock.</p>';
-}
-$('#planf').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){planF=b.dataset.f;renderPlan()}});
-$('#planlist').addEventListener('click',listClick);
-
 /* ============ buy tab ============ */
 let bkind='single',pendingBuy=null;
-$('#bkind').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;bkind=b.dataset.k;for(const x of document.querySelectorAll('#bkind button'))x.setAttribute('aria-pressed',x===b);calc()});
+function setKind(k){bkind=k;for(const x of document.querySelectorAll('#bkind button'))x.setAttribute('aria-pressed',x.dataset.k===k)}
+function openTF(o){setKind(o.kind||'single');$('#bname').value=o.label||'';$('#bm').value=isN(o.m)&&o.m>0?o.m:'';$('#bc').value='1';$('#bhot').checked=false;$('#bpaid').value='';$('#bhits').innerHTML='';$('#binv').checked=true;
+  pendingBuy=o.pb||null;$('#tfh').textContent=o.label?'Offer for '+o.label:'Offer calculator';$('#v-buy').classList.add('open');$('#v-buy').scrollTop=0;document.body.style.overflow='hidden';calc()}
+function closeTF(){const w=$('#v-buy');if(!w.classList.contains('open'))return;w.classList.remove('open');if(!$('#view').innerHTML)document.body.style.overflow='';if(cur)openItem(cur,true)}
+$('#tfback').addEventListener('click',closeTF);
+$('#bkind').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;setKind(b.dataset.k);calc()});
 function calc(){const m=+$('#bm').value;const out=$('#offer');if(!(m>0)){out.innerHTML='';$('#bpaid').placeholder='the offer';return}
   const o=offer(m,bkind,+$('#bc').value,$('#bhot').checked);
   if(o.bulk){out.innerHTML='<div class="card"><span class="verdict v-check">Bulk</span><p class="why">Under $2: $5 to $8 per 1,000 commons, 5 to 10¢ per holo. Credit 1.5× that.</p></div>';return}
@@ -803,13 +801,13 @@ $('#bhits').addEventListener('click',async e=>{const b=e.target.closest('[data-c
 function logBuy(kind){const m=+$('#bm').value;if(!(m>0)){toast('Enter the market price first');return}const o=offer(m,bkind,+$('#bc').value,$('#bhot').checked);
   const def=o.bulk?0:kind==='cash'?cashOf(o):o.m*o.credit;const amt=+$('#bpaid').value||Math.round(def);const what=$('#bname').value.trim()||'Item';
   addLog({kind:kind==='cash'?'buy':'credit',what,amt,hot:!!o.hot&&kind==='cash'});
-  if($('#binv').checked){const cond=+$('#bc').value;const pb=pendingBuy&&$('#bname').value.includes(pendingBuy.name)?pendingBuy:{};
-    const ex=pb.tcg&&cond===1&&bkind!=='graded'&&S.items.find(i=>i.tcg===pb.tcg&&(i.finish||'')===(pb.finish||'')&&!i.cond&&!i.slab);
+  if($('#binv').checked){const cond=+$('#bc').value;const pb=pendingBuy&&$('#bname').value.includes(pendingBuy.name)?pendingBuy:{};if(pb.item&&byId(pb.item))byId(pb.item).qty=qty(byId(pb.item));
+    const ex=(pb.item&&cond===1&&bkind!=='graded'&&byId(pb.item))||(pb.tcg&&cond===1&&bkind!=='graded'&&S.items.find(i=>i.tcg===pb.tcg&&(i.finish||'')===(pb.finish||'')&&!i.cond&&!i.slab));
     if(ex){ex.qty=qty(ex)+1;toast('Logged, and added 1 to '+ex.name)}
     else{const it={id:'a'+Date.now(),name:pb.name||what,set:pb.set||'',num:pb.num||'',type:bkind==='sealed'?'Sealed':'Single',game:'Pokemon',lang:'English',qty:1,price:Math.round(m*cond*100)/100,locked:cond<1,nm:cond<1?m:null,notes:cond<1?(CONDS.find(x=>+x[0]===cond)||['',''])[1]:'',cost:amt,added:today(),tcg:pb.tcg||null,finish:pb.finish||'',slab:null};
       S.items.push(it);savePrice(it,{market:m,variant:pb.finish||undefined},true);if(pb.img)S.prices[it.id].img=pb.img;toast('Logged and added to inventory')}}
   else toast('Logged');
-  save();$('#bm').value='';$('#bname').value='';$('#bpaid').value='';$('#bhits').innerHTML='';pendingBuy=null;calc()}
+  save();$('#bm').value='';$('#bname').value='';$('#bpaid').value='';$('#bhits').innerHTML='';pendingBuy=null;calc();closeTF()}
 $('#logcash').addEventListener('click',()=>logBuy('cash'));$('#logcred').addEventListener('click',()=>logBuy('credit'));
 
 /* ============ cash tab ============ */
