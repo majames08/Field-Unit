@@ -143,7 +143,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v24</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v25</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -648,6 +648,8 @@ function cropToCard(c){// photo picked from gallery: keep the central card-shape
 
 
 /* ============ picture matching (fingerprints in cards-index.json, built by tools/build_index.py) ============ */
+// barcodes TCGplayer doesn't list yet (from retailer listings, Dec 2026): UPC -> TCGplayer product id
+const EXTRAUPC={'196214165823':712097,'196214165809':712102,'196214132474':668496,'196214141506':668541,'196214131613':668541};
 const FPW=64,FPH=88,FART=[4,8,60,48];let FPIDX=null,ALTIMG={},SEALUPC={},SEALPID={};
 const DCTM={};function dctM(n){if(DCTM[n])return DCTM[n];const m=[];for(let k=0;k<8;k++){const r=new Float64Array(n);for(let i=0;i<n;i++)r[i]=Math.cos(Math.PI*(2*i+1)*k/(2*n));m.push(r)}return DCTM[n]=m}
 function phash(g,w,h){const A=dctM(h),B=dctM(w),f=[];const t=[];for(let k=0;k<8;k++){const row=new Float64Array(w);for(let x=0;x<w;x++){let s=0;for(let y=0;y<h;y++)s+=A[k][y]*g[y*w+x];row[x]=s}t.push(row)}
@@ -665,7 +667,7 @@ function fpRGB(rgb){const g=new Float64Array(FPW*FPH);for(let i=0;i<FPW*FPH;i++)
     col[k++]=Math.min(15,(r/n|0)>>4);col[k++]=Math.min(15,(gg/n|0)>>4);col[k++]=Math.min(15,(b/n|0)>>4)}
   return {w:phash(g2,32,44),a:phash(ga,aw,ah),col}}
 function fpHex(f){const h=v=>v.toString(16).padStart(8,'0');return [h(f.w[0])+h(f.w[1]),h(f.a[0])+h(f.a[1]),Array.from(f.col,v=>v.toString(16)).join('')]}
-async function fpIndex(){if(FPIDX)return FPIDX;FPIDX=(async()=>{const r=await fetch('cards-index.json',{cache:'no-cache'});if(!r.ok)throw new Error('no index');const j=await r.json();ALTIMG=j.alt||{};for(const x of j.sealed||[]){const rec={pid:x[0],name:x[1],set:x[2],m:x[3]};SEALPID[x[0]]=rec;for(const u of x[4]||[])SEALUPC[u.replace(/^0+/,'')]=rec}const n=j.cards.length;
+async function fpIndex(){if(FPIDX)return FPIDX;FPIDX=(async()=>{const r=await fetch('cards-index.json',{cache:'no-cache'});if(!r.ok)throw new Error('no index');const j=await r.json();ALTIMG=j.alt||{};for(const x of j.sealed||[]){const rec={pid:x[0],name:x[1],set:x[2],m:x[3]};SEALPID[x[0]]=rec;for(const u of x[4]||[])SEALUPC[u.replace(/^0+/,'')]=rec}for(const [u,pid] of Object.entries(EXTRAUPC))if(SEALPID[pid]&&!SEALUPC[u])SEALUPC[u]=SEALPID[pid];const n=j.cards.length;
   const ids=new Array(n),H=new Uint32Array(n*4),C=new Uint8Array(n*48);j.cards.forEach((x,i)=>{ids[i]=x[0];H[i*4]=parseInt(x[1].slice(0,8),16);H[i*4+1]=parseInt(x[1].slice(8),16);H[i*4+2]=parseInt(x[2].slice(0,8),16);H[i*4+3]=parseInt(x[2].slice(8),16);for(let k=0;k<48;k++)C[i*48+k]=parseInt(x[3][k],16)});
   return {n,ids,H,C}})();FPIDX.catch(()=>{FPIDX=null});return FPIDX}
 const pc=v=>{v=v-((v>>>1)&0x55555555);v=(v&0x33333333)+((v>>>2)&0x33333333);return(((v+(v>>>4))&0xF0F0F0F)*0x1010101)>>>24};
