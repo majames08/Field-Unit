@@ -128,6 +128,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 #hits .noimg,.grid .noimg{aspect-ratio:63/88;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border:2px dashed #3a4152;border-radius:8px;color:#9aa3b2;font-size:12px}
 .vars a.btn{display:inline-block;padding:8px 10px;border:1px solid #3a4152;border-radius:8px;color:inherit;text-decoration:none;margin:3px;font-size:13px}
 #live .lmode{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}#live .lmode button{padding:8px 12px;border-radius:999px;border:1px solid #fff6;background:#0009;color:#fff;font-weight:600}#live .lmode button[aria-pressed=true]{background:#f2b632;color:#111;border-color:#f2b632}
+details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;font-size:14px;padding:6px 0}#v-inv #vbox{margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -135,7 +136,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v20</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v21</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -143,21 +144,25 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <main>
 
 <section id="v-scan">
-<div id="vbox"><div class="vt"><div><div class="note">Collection value</div><div class="vv" id="vval">$0</div></div><div id="vchg" style="font-weight:700"></div></div><svg id="vsvg" role="img" aria-label="Collection value over time"></svg><div class="note" id="vnote"></div></div>
 <div class="shot">
-<button type="button" class="big" id="camb">Scan a card or barcode<span>Opens the camera. Barcodes read by themselves. For a card, line it up with the green frame and it recognizes the picture by itself.</span></button>
-<div class="row" style="margin-top:0"><button type="button" id="picb">Use a photo instead</button></div>
+<button type="button" class="big" id="camb">Scan<span>Cards: line the card up with the frame. Sealed: switch to Sealed and point at the barcode.</span></button>
+<div class="row"><input id="q" type="search" placeholder="Or search: name and/or number" autocomplete="off"><button type="button" id="qgo" style="flex:0 0 auto">Search</button></div>
+<details class="more"><summary>More ways to look something up</summary>
+<div class="row"><button type="button" id="picb">Use a photo instead</button></div>
 <input id="pic" type="file" accept="image/*" class="hide">
-<div class="row"><input id="q" type="search" placeholder="Search your stock or any card: name and/or number" autocomplete="off"><button type="button" id="qgo" style="flex:0 0 auto">Search</button></div>
-<div class="row" style="margin-top:0"><input id="upcin" type="text" inputmode="numeric" placeholder="Or type barcode numbers"><button type="button" id="upcgo" style="flex:0 0 auto">Look up</button></div>
+<div class="row" style="margin-top:6px"><input id="upcin" type="text" inputmode="numeric" placeholder="Type barcode numbers"><button type="button" id="upcgo" style="flex:0 0 auto">Look up</button></div>
+</details>
 <div id="scanmsg" class="note" aria-live="polite"></div>
 </div>
 <div id="hits" class="list"></div>
-<div class="card"><div class="row" style="margin-top:0"><button type="button" class="pri" id="upall">Update all prices</button><button type="button" id="addnew">+ Take in a new item</button></div><p class="note" id="upmsg"></p></div>
 </section>
 
 <section id="v-inv">
 <h2>Inventory</h2>
+<div id="vbox"><div class="vt"><div><div class="note">Collection value</div><div class="vv" id="vval">$0</div></div><div id="vchg" style="font-weight:700"></div></div><svg id="vsvg" role="img" aria-label="Collection value over time"></svg><div class="note" id="vnote"></div></div>
+
+<div class="card"><div class="row" style="margin-top:0"><button type="button" class="pri" id="upall">Update all prices</button><button type="button" id="addnew">+ Take in a new item</button></div><p class="note" id="upmsg"></p></div>
+
 <div id="invsum" class="hstats"></div>
 <div class="row"><input id="invq" type="search" placeholder="Filter by name, set or number" autocomplete="off"></div>
 <div class="chips" id="invf"></div>
@@ -372,7 +377,7 @@ function lineSVG(s,W,H,axes){if(s.length<2)return '';const P=4,t0=s[0][0],t1=s[s
 const TABS=['scan','inv','plan','buy','cash','setup'];
 function go(v){if(!TABS.includes(v))v='scan';for(const s of document.querySelectorAll('main section'))s.classList.toggle('on',s.id==='v-'+v);for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.dataset.v===v);
   if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
-  if(v==='inv')renderInv();if(v==='plan')renderPlan();if(v==='cash')renderCash();if(v==='scan')renderValue();if(v==='buy')calc()}
+  if(v==='inv')renderInv();if(v==='plan')renderPlan();if(v==='cash')renderCash();if(v==='inv')renderValue();if(v==='buy')calc()}
 for(const a of document.querySelectorAll('nav a'))a.addEventListener('click',e=>{e.preventDefault();closeView();go(a.dataset.v)});
 function net(){$('#net').textContent=navigator.onLine?'':'Offline: saved prices only'}
 addEventListener('online',net);addEventListener('offline',net);
@@ -535,16 +540,25 @@ function realCode(c){c=String(c||'').trim();if(S.upc[c.replace(/^0(\d{12})$/,'$1
 function useCode(code){closeView();lastCode=code.replace(/^0(\d{12})$/,'$1');const id=S.upc[lastCode];const i=id&&byId(id);
   if(i){$('#scanmsg').textContent='Barcode '+lastCode;openItem(i);return}
   upcPicker(lastCode)}
-// new barcode: pick the product once, then it opens straight away every time
-function upcPicker(code){const msg=$('#scanmsg');msg.textContent='New barcode '+code+'. Which product is it? Tap it once and this barcode opens it straight away from now on.';
-  const sealed=S.items.filter(i=>i.type==='Sealed').sort((a,b)=>a.name.localeCompare(b.name));
-  $('#hits').innerHTML='<div class="card"><input id="upcf" placeholder="Filter: e.g. 151, Elite Trainer, tin" autocomplete="off" style="width:100%"><div id="upcl" style="margin-top:8px"></div>'
-   +'<div class="row" style="margin-top:8px"><button id="upcnew">Not in my stock: take it in</button><button id="upcall">Show all my items</button></div></div>';
-  let pool=sealed;const draw=()=>{const f=$('#upcf').value.toLowerCase().split(/\s+/).filter(Boolean);const l=pool.filter(i=>f.every(w=>(i.name+' '+(i.set||'')).toLowerCase().includes(w))).slice(0,60);
-    $('#upcl').innerHTML=l.length?l.map(i=>'<button type="button" class="upcpick" data-pick="'+esc(i.id)+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+esc(i.name)+'<span class="note"> · hold '+qty(i)+'</span></button>').join(''):'<p class="note">No match in your stock.</p>';
+// new barcode: name it if we can, pick the product once, then it opens straight away every time
+const UPCN={};
+async function upcName(code){if(code in UPCN)return UPCN[code];let t=null;try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),5000);const r=await fetch('https://api.upcitemdb.com/prod/trial/lookup?upc='+code,{signal:ctl.signal});clearTimeout(to);if(r.ok){const j=await r.json();t=j.items&&j.items[0]&&j.items[0].title||null}}catch(e){}return UPCN[code]=t}
+const WSTOP=new Set(['pokemon','tcg','the','and','of','card','cards','game','trading','a','with','box','pack','packs','booster']);
+const words=t=>String(t||'').toLowerCase().replace(/[—–\-:,()\[\]]/g,' ').split(/\s+/).filter(w=>w.length>1&&!WSTOP.has(w));
+function upcPicker(code){openShell('New barcode');const B=$('#vbody');
+  B.innerHTML='<div class="card"><div class="t">New barcode '+esc(code)+'</div><p class="note" id="upcn"><span class="spin"></span>Looking up the product name…</p></div>'
+   +'<div class="card"><p class="why" style="margin:0 0 8px">Which of your products is it? Tap it once and this barcode opens it straight away from now on.</p><input id="upcf" placeholder="Filter: e.g. 151, Elite Trainer, tin" autocomplete="off" style="width:100%"><div id="upcl" style="margin-top:8px"></div>'
+   +'<div class="row" style="margin-top:8px"><button id="upcall">Show all my items</button></div></div>'
+   +'<div class="card"><button class="pri" id="upcnew" style="width:100%">Not in my stock: take it in</button></div>';
+  let pool=S.items.filter(i=>i.type==='Sealed'),title=null;
+  const score=i=>{if(!title)return 0;const tw=new Set(words(title));return words(i.name+' '+(i.set||'')).filter(w=>tw.has(w)).length};
+  const draw=()=>{const f=words($('#upcf').value);const l=pool.filter(i=>f.every(w=>(i.name+' '+(i.set||'')).toLowerCase().includes(w))).map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name)).slice(0,60);
+    const top=l[0]&&l[0][1]>=2&&(!l[1]||l[1][1]<l[0][1])?l[0][0]:null;
+    $('#upcl').innerHTML=l.length?l.map(([i,sc])=>'<button type="button" data-pick="'+esc(i.id)+'" class="'+(i===top?'pri':'')+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+(i===top?'Best guess: ':'')+esc(i.name)+'<span class="note"> · hold '+qty(i)+'</span></button>').join(''):'<p class="note">No match in your stock.</p>';
     $('#upcl').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const i=byId(b.dataset.pick);S.upc[code]=i.id;save();toast('Barcode linked to '+i.name);openItem(i)})};
-  $('#upcf').oninput=draw;$('#upcall').onclick=()=>{pool=S.items.slice().sort((a,b)=>a.name.localeCompare(b.name));draw()};
-  $('#upcnew').onclick=()=>openAdd({type:'Sealed',upc:code});draw();$('#upcf').focus()}
+  $('#upcf').oninput=draw;$('#upcall').onclick=()=>{pool=S.items.slice();draw()};
+  $('#upcnew').onclick=()=>openAdd({type:'Sealed',upc:code,name:title||''});draw();
+  upcName(code).then(t=>{if(!$('#upcn'))return;title=t;$('#upcn').innerHTML=t?'This is: <b>'+esc(t)+'</b>':'Couldn\'t find the product name online. Pick it from your stock below.';draw()})}
 $('#upcgo').addEventListener('click',()=>{const c=$('#upcin').value.replace(/\D/g,'');if(c.length<6){toast('Type the numbers under the barcode');return}useCode(c)});
 $('#upcin').addEventListener('keydown',e=>{if(e.key==='Enter')$('#upcgo').click()});
 let ZX=null;function zxLoad(){if(window.ZXing||ZX)return ZX;ZX=new Promise(r=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>r(true);s.onerror=()=>r(false);document.head.appendChild(s)});return ZX}
