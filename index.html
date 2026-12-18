@@ -143,7 +143,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v25</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v26</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -554,7 +554,7 @@ async function upcName(code){if(code in UPCN)return UPCN[code];const rec=await u
 const WSTOP=new Set(['pokemon','tcg','the','and','of','card','cards','game','trading','a','with','box','pack','packs','booster']);
 const words=t=>String(t||'').toLowerCase().replace(/[—–\-:,()\[\]]/g,' ').split(/\s+/).filter(w=>w.length>1&&!WSTOP.has(w));
 function upcPicker(code){openShell('New barcode');const B=$('#vbody');
-  B.innerHTML='<div class="card"><div class="t">New barcode '+esc(code)+'</div><p class="note" id="upcn"><span class="spin"></span>Looking up the product name…</p></div>'
+  B.innerHTML='<div class="card"><div class="t">New barcode '+esc(code)+'</div><p class="note" id="upcn"><span class="spin"></span>Looking up the product name…</p><div id="upcadd"></div></div>'
    +'<div class="card"><p class="why" style="margin:0 0 8px">Which of your products is it? Tap it once and this barcode opens it straight away from now on.</p><input id="upcf" placeholder="Type a few words: e.g. delta reign bundle" autocomplete="off" style="width:100%"><div id="upcl" style="margin-top:8px"></div>'
    +'<div class="row" style="margin-top:8px"><button id="upcall">Show all my items</button></div><div id="upcc"></div></div>'
    +'<div class="card"><button class="pri" id="upcnew" style="width:100%">Not in my stock: take it in</button></div>';
@@ -570,7 +570,11 @@ function upcPicker(code){openShell('New barcode');const B=$('#vbody');
     $('#upcl').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const i=byId(b.dataset.pick);S.upc[code]=i.id;if(rec&&!i.tcgp){i.tcgp=rec.pid;if(rec.m)savePrice(i,{market:rec.m})}save();toast('Barcode linked to '+i.name);openItem(i)})};
   $('#upcf').oninput=draw;$('#upcall').onclick=()=>{pool=S.items.slice();draw()};
   $('#upcnew').onclick=()=>openAdd({type:'Sealed',upc:code,name:title||'',set:rec?rec.set:'',price:rec&&rec.m||'',tcgp:rec?rec.pid:null});draw();
-  upcRec(code).then(r=>{rec=r;return upcName(code)}).then(t=>{if(!$('#upcn'))return;title=t;$('#upcn').innerHTML=t?'This is: <b>'+esc(t)+'</b>'+(rec&&rec.m?' · TCGplayer market '+$$(rec.m):''):'This barcode isn\'t in the barcode list yet (new products often aren\'t). Type a few words below, e.g. delta reign bundle.';draw()})}
+  upcRec(code).then(r=>{rec=r;return upcName(code)}).then(t=>{if(!$('#upcn'))return;title=t;$('#upcn').innerHTML=t?'This is: <b>'+esc(t)+'</b>'+(rec&&rec.m?' · TCGplayer market '+$$(rec.m):''):'This barcode isn\'t in the barcode list yet (new products often aren\'t). Type a few words below, e.g. delta reign bundle.';
+    const own=rec&&S.items.find(i=>i.tcgp===rec.pid);
+    if(own){$('#upcadd').innerHTML='<button class="pri" id="upcown" style="width:100%;margin-top:10px">You have this: open '+esc(own.name)+' (hold '+qty(own)+')</button>';$('#upcown').onclick=()=>{S.upc[code]=own.id;save();toast('Barcode linked');openItem(own)}}
+    else if(rec){$('#upcadd').innerHTML='<button class="pri" id="upcadd1" style="width:100%;margin-top:10px">+ Add to inventory'+(rec.m?' at '+$$(rec.m):'')+'</button><p class="note" style="margin:6px 0 0">Already have it under another name? Pick it below instead.</p>';$('#upcadd1').onclick=()=>openAdd({type:'Sealed',upc:code,name:rec.name,set:rec.set,price:rec.m||'',tcgp:rec.pid})}
+    draw()})}
 $('#upcgo').addEventListener('click',()=>{const c=$('#upcin').value.replace(/\D/g,'');if(c.length<6){toast('Type the numbers under the barcode');return}useCode(c)});
 $('#upcin').addEventListener('keydown',e=>{if(e.key==='Enter')$('#upcgo').click()});
 let ZX=null;function zxLoad(){if(window.ZXing||ZX)return ZX;ZX=new Promise(r=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>r(true);s.onerror=()=>r(false);document.head.appendChild(s)});return ZX}
