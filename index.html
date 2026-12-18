@@ -143,7 +143,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v27</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v28</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -467,7 +467,7 @@ function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scroll
    +(i.notes?'<p class="why">Note: '+esc(i.notes)+'</p>':'')
    +'<div class="row"><div><label for="sp">Sold for ($)</label><input id="sp" type="number" inputmode="decimal" value="'+s+'"></div></div>'
    +'<div class="row"><button class="y" data-pay="cash"'+(q<=0?' disabled':'')+'>Sold · cash</button><button class="card-pay" data-pay="card"'+(q<=0?' disabled':'')+'>Sold · card</button></div>'
-   +'<div class="row">'+(i.tcg?'<button id="refresh">Refresh price</button>':'<button id="linkc">Link to card database</button>')+'</div><p class="note" id="pmsg">'+(i.tcg?'':i.type==='Sealed'?'Sealed products aren\'t in the free card database. Check the links below and type the price under Edit this item.':'Not linked yet, so no live price. Link it to get prices and a picture.')+'</p>'
+   +'<div class="row">'+(i.tcg?'<button id="refresh">Refresh price</button>':i.type==='Sealed'||i.manual?'':'<button id="linkc">Find live price</button>')+'</div><p class="note" id="pmsg">'+(i.tcg?'':i.type==='Sealed'?(i.tcgp?'Priced from TCGplayer.':'Check the links below and type the price under Edit this item.'):i.manual?'You price this one yourself (it isn\'t in the free card database). Check the links below and type the price under Edit this item.':notLinkable(i)?'This card probably isn\'t in the free card database (it only has English Pokémon cards). Tap Find live price to try, or price it yourself.':'Not connected to the card database yet, so there is no live price. Tap Find live price.')+'</p>'
    +priceLinks(i.name,i.type==='Sealed'?'':i.num,p.pid)+'</div>'
    +chartBox(p)
    +(i.type!=='Sealed'?gradeHTML(i):'')
@@ -491,9 +491,20 @@ function bindItem(i){
   $('#linkc')?.addEventListener('click',()=>linkFlow(i));
   bindGrade(i);bindEdit(i);
 }
-async function linkFlow(i){const q=(i.name.replace(/\[.*?\]|\(.*?\)/g,'')+' '+(i.num||'')).trim();$('#pmsg').innerHTML='<span class="spin"></span>Searching for '+esc(q)+'…';
-  try{let r=await catalogSearch(q);if(!r.length)r=await catalogSearch(i.name.replace(/\[.*?\]|\(.*?\)/g,'').trim());$('#pmsg').innerHTML=r.length?'Tap the card that matches yours:'+await gridHTML(r):'No match found. Try editing the name or number first.';
-    $('#pmsg').querySelectorAll('[data-cid]').forEach(b=>b.onclick=async()=>{i.tcg=b.dataset.cid;save();toast('Linked');try{await refreshItem(i,true)}catch(e){}openItem(i,true)})}catch(e){$('#pmsg').textContent='Could not reach the card database.'}}
+// "linking" = connecting a stock item to its card in the free TCGdex database, so the app can fetch its price and picture
+function notLinkable(i){return (i.game&&!/pok/i.test(i.game))||/\b(JP|Japanese|Korean|Chinese)\b|\(JP\)|metal|jumbo|oversize/i.test(i.name+' '+(i.lang||'')+' '+(i.set||''))}
+async function linkFlow(i,q){q=q||(i.name.replace(/\[.*?\]|\(.*?\)/g,'')+' '+(i.num||'')).trim();const box=$('#pmsg');
+  const head='<p class="why" style="margin:0 0 6px">This looks up the card in the free card database (English Pokémon cards only) so the app can get its price and picture by itself.'+(notLinkable(i)?' <b>This one is probably not in it</b> (Yu-Gi-Oh, Japanese, metal or jumbo cards aren\'t).':'')+'</p>'
+   +'<div class="row" style="margin-top:0"><input id="lq" value="'+esc(q)+'" autocomplete="off"><button type="button" id="lgo" style="flex:0 0 auto">Search</button></div>'
+   +'<div id="lres"><p class="note"><span class="spin"></span>Searching…</p></div>'
+   +'<div class="row"><button type="button" id="lman">It\'s not there: I\'ll price it myself</button></div>';
+  box.innerHTML=head;
+  $('#lgo').onclick=()=>linkFlow(i,$('#lq').value.trim());$('#lq').onkeydown=e=>{if(e.key==='Enter')$('#lgo').click()};
+  $('#lman').onclick=()=>{i.manual=true;save();toast('Marked as priced by you');openItem(i,true)};
+  if(i.game&&!/pok/i.test(i.game)&&!arguments[1]){$('#lres').innerHTML='<p class="note">The card database has no '+esc(i.game)+' cards. Tap the button below and type its price under Edit this item (the links show recent sales).</p>';return}
+  try{let r=await catalogSearch(q);if(!r.length&&q.includes(' '))r=await catalogSearch(q.replace(/\s+\S*\d\S*$/,''));
+    $('#lres').innerHTML=r.length?'<p class="note">Tap the card that matches yours. Promos are under "Black Star Promos". If yours isn\'t here, change the words above (try just the Pokémon name).</p>'+await gridHTML(r):'<p class="note">No match. Try just the Pokémon name, or price it yourself.</p>';
+    $('#lres').querySelectorAll('[data-cid]').forEach(b=>b.onclick=async()=>{i.tcg=b.dataset.cid;i.manual=false;save();toast('Linked');try{await refreshItem(i,true)}catch(e){}openItem(i,true)})}catch(e){$('#lres').innerHTML='<p class="note">Could not reach the card database.</p>'}}
 function gradeHTML(i){const s=i.slab||{},co=s.co||'PSA',gr=String(s.grade||'9');const qn=encodeURIComponent(i.name.replace(/\[.*?\]|\(.*?\)/g,'')+' '+(i.num||'')+' '+co+' '+gr);
   return '<div class="card"><div class="t" style="font-size:17px">Graded copy</div><p class="why">If this copy is slabbed, pick the company and grade, check recent sold prices, and type the typical price. It then sets the sticker and value.</p>'
    +'<div class="row"><div><label for="gco">Company</label><select id="gco">'+GCO.map(c=>'<option'+(c===co?' selected':'')+'>'+c+'</option>').join('')+'</select></div><div><label for="ggr">Grade</label><select id="ggr">'+GRD.map(x=>'<option'+(x===gr?' selected':'')+'>'+x+'</option>').join('')+'</select></div><div><label for="gpr">Slab price ($)</label><input id="gpr" type="number" inputmode="decimal" value="'+(s.price||'')+'"></div></div>'
@@ -783,11 +794,11 @@ $('#upall').addEventListener('click',async()=>{if(upRun){upRun=false;return}cons
 
 /* ============ inventory tab ============ */
 let invF='all';
-const INVF=[['all','All'],['sell','Sell today'],['hold','Hold'],['single','Singles'],['sealed','Sealed'],['graded','Graded'],['unlinked','Not linked'],['out','Sold out']];
+const INVF=[['all','All'],['sell','Sell today'],['hold','Hold'],['single','Singles'],['sealed','Sealed'],['graded','Graded'],['unlinked','No live price'],['out','Sold out']];
 function renderInv(){
   $('#invf').innerHTML=INVF.map(([k,l])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(invF===k)+'">'+l+'</button>').join('');
   const t=$('#invq').value.toLowerCase().trim(),w=t.split(/\s+/).filter(Boolean),srt=$('#invs').value;
-  let L=S.items.filter(i=>{if(invF==='out')return qty(i)<=0;if(qty(i)<=0)return false;if(invF==='sell')return plan(i).n>0;if(invF==='hold')return plan(i).v==='hold';if(invF==='single')return i.type!=='Sealed';if(invF==='sealed')return i.type==='Sealed';if(invF==='graded')return !!i.slab;if(invF==='unlinked')return i.type!=='Sealed'&&!i.tcg;return true});
+  let L=S.items.filter(i=>{if(invF==='out')return qty(i)<=0;if(qty(i)<=0)return false;if(invF==='sell')return plan(i).n>0;if(invF==='hold')return plan(i).v==='hold';if(invF==='single')return i.type!=='Sealed';if(invF==='sealed')return i.type==='Sealed';if(invF==='graded')return !!i.slab;if(invF==='unlinked')return i.type!=='Sealed'&&!i.tcg&&!i.manual;return true});
   if(w.length)L=L.filter(i=>{const h=(i.name+' '+i.set+' '+i.num).toLowerCase();return w.every(x=>h.includes(x))});
   const key={val:i=>-value(i),price:i=>-sticker(i),qty:i=>-qty(i),trend:i=>-(trend(i)??-9),name:i=>i.name.toLowerCase()}[srt];
   L.sort((a,b)=>{const x=key(a),y=key(b);return x<y?-1:x>y?1:0});
@@ -859,7 +870,7 @@ $('#impf').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
 $('#wipe').addEventListener('click',function(){if(!this.dataset.sure){this.dataset.sure=1;this.textContent='Tap again to erase everything';return}localStorage.removeItem(KEY);localStorage.removeItem(TKEY);location.reload()});
 $('#autolink').addEventListener('click',async()=>{const m=$('#alnote');const L=S.items.filter(i=>!i.tcg&&i.type!=='Sealed'&&(i.lang||'English')==='English'&&(i.game||'Pokemon')==='Pokemon'&&i.num);if(!L.length){m.textContent='All singles with a number are linked.';return}
   let ok=0,n=0;for(const i of L){n++;m.innerHTML='<span class="spin"></span>Checking '+n+' of '+L.length+'…';try{const r=await catalogSearch(i.name.replace(/\[.*?\]|\(.*?\)/g,'').trim()+' '+i.num);const k=nrm(i.name).slice(0,5);const hit=r.filter(c=>nrm(c.name).startsWith(k)||nrm(i.name).startsWith(nrm(c.name)));if(hit.length===1){i.tcg=hit[0].id;ok++;try{await refreshItem(i)}catch(_){}}}catch(e){}}
-  save();m.textContent='Linked '+ok+' of '+L.length+'. Open the rest from Inventory > Not linked and tap "Link to card database" to pick by picture.'});
+  save();m.textContent='Linked '+ok+' of '+L.length+'. Open the rest from Inventory > No live price and tap "Find live prird database" to pick by picture.'});
 
 /* ============ start ============ */
 load();net();
