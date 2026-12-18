@@ -136,7 +136,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v22</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v23</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -548,18 +548,22 @@ const WSTOP=new Set(['pokemon','tcg','the','and','of','card','cards','game','tra
 const words=t=>String(t||'').toLowerCase().replace(/[—–\-:,()\[\]]/g,' ').split(/\s+/).filter(w=>w.length>1&&!WSTOP.has(w));
 function upcPicker(code){openShell('New barcode');const B=$('#vbody');
   B.innerHTML='<div class="card"><div class="t">New barcode '+esc(code)+'</div><p class="note" id="upcn"><span class="spin"></span>Looking up the product name…</p></div>'
-   +'<div class="card"><p class="why" style="margin:0 0 8px">Which of your products is it? Tap it once and this barcode opens it straight away from now on.</p><input id="upcf" placeholder="Filter: e.g. 151, Elite Trainer, tin" autocomplete="off" style="width:100%"><div id="upcl" style="margin-top:8px"></div>'
-   +'<div class="row" style="margin-top:8px"><button id="upcall">Show all my items</button></div></div>'
+   +'<div class="card"><p class="why" style="margin:0 0 8px">Which of your products is it? Tap it once and this barcode opens it straight away from now on.</p><input id="upcf" placeholder="Type a few words: e.g. delta reign bundle" autocomplete="off" style="width:100%"><div id="upcl" style="margin-top:8px"></div>'
+   +'<div class="row" style="margin-top:8px"><button id="upcall">Show all my items</button></div><div id="upcc"></div></div>'
    +'<div class="card"><button class="pri" id="upcnew" style="width:100%">Not in my stock: take it in</button></div>';
   let pool=S.items.filter(i=>i.type==='Sealed'),title=null,rec=null;
   const score=i=>{if(!title)return 0;const tw=new Set(words(title));return words(i.name+' '+(i.set||'')).filter(w=>tw.has(w)).length};
   const draw=()=>{const f=words($('#upcf').value);const l=pool.filter(i=>f.every(w=>(i.name+' '+(i.set||'')).toLowerCase().includes(w))).map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name)).slice(0,60);
     const top=l[0]&&l[0][1]>=2&&(!l[1]||l[1][1]<l[0][1])?l[0][0]:null;
     $('#upcl').innerHTML=l.length?l.map(([i,sc])=>'<button type="button" data-pick="'+esc(i.id)+'" class="'+(i===top?'pri':'')+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+(i===top?'Best guess: ':'')+esc(i.name)+'<span class="note"> · hold '+qty(i)+'</span></button>').join(''):'<p class="note">No match in your stock.</p>';
+    // not in stock? search every sealed product TCGplayer lists (built into the card index)
+    const fw=words($('#upcf').value);let cat=[];if(fw.length){cat=Object.values(SEALPID).filter(r=>{const t=(r.name+' '+r.set).toLowerCase();return fw.every(w=>t.includes(w))}).slice(0,10)}
+    $('#upcc').innerHTML=cat.length?'<p class="note" style="margin:10px 0 4px">Not in your stock? Every product with that name (tap to take it in, with its price):</p>'+cat.map(r=>'<button type="button" data-cat="'+r.pid+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+esc(r.name)+'<span class="note"> · '+esc(r.set)+(r.m?' · '+$$(r.m):'')+'</span></button>').join(''):'';
+    $('#upcc').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const r=SEALPID[b.dataset.cat];const ex=S.items.find(i=>i.tcgp===r.pid);if(ex){S.upc[code]=ex.id;save();toast('Barcode linked to '+ex.name);openItem(ex);return}openAdd({type:'Sealed',upc:code,name:r.name,set:r.set,price:r.m||'',tcgp:r.pid})});
     $('#upcl').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const i=byId(b.dataset.pick);S.upc[code]=i.id;if(rec&&!i.tcgp){i.tcgp=rec.pid;if(rec.m)savePrice(i,{market:rec.m})}save();toast('Barcode linked to '+i.name);openItem(i)})};
   $('#upcf').oninput=draw;$('#upcall').onclick=()=>{pool=S.items.slice();draw()};
   $('#upcnew').onclick=()=>openAdd({type:'Sealed',upc:code,name:title||'',set:rec?rec.set:'',price:rec&&rec.m||'',tcgp:rec?rec.pid:null});draw();
-  upcRec(code).then(r=>{rec=r;return upcName(code)}).then(t=>{if(!$('#upcn'))return;title=t;$('#upcn').innerHTML=t?'This is: <b>'+esc(t)+'</b>'+(rec&&rec.m?' · TCGplayer market '+$$(rec.m):''):'Couldn\'t find the product name online. Pick it from your stock below.';draw()})}
+  upcRec(code).then(r=>{rec=r;return upcName(code)}).then(t=>{if(!$('#upcn'))return;title=t;$('#upcn').innerHTML=t?'This is: <b>'+esc(t)+'</b>'+(rec&&rec.m?' · TCGplayer market '+$$(rec.m):''):'This barcode isn\'t in the barcode list yet (new products often aren\'t). Type a few words below, e.g. delta reign bundle.';draw()})}
 $('#upcgo').addEventListener('click',()=>{const c=$('#upcin').value.replace(/\D/g,'');if(c.length<6){toast('Type the numbers under the barcode');return}useCode(c)});
 $('#upcin').addEventListener('keydown',e=>{if(e.key==='Enter')$('#upcgo').click()});
 let ZX=null;function zxLoad(){if(window.ZXing||ZX)return ZX;ZX=new Promise(r=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>r(true);s.onerror=()=>r(false);document.head.appendChild(s)});return ZX}
