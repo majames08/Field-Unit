@@ -134,7 +134,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v18</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v19</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -523,7 +523,7 @@ function openAdd(p={}){openShell('Take into inventory');
     if(ex){ex.qty=qty(ex)+q;addLog({kind:'add',what:ex.name,amt:0,item:ex.id,n:q});save();toast('Added '+q+' to your existing '+ex.name);openItem(ex);return}
     const it={id:'a'+Date.now(),name,set:$('#as').value.trim(),num:$('#anum').value.trim(),type:$('#at').value,game:'Pokemon',lang:'English',qty:q,price:m,locked:cond<1,nm:cond<1?m:null,cond:null,notes:cond<1?(CONDS.find(x=>+x[0]===cond)||['',''])[1]:'',cost:+$('#ac').value||null,added:today(),tcg:p.tcg||null,finish:p.finish||''};
     if(cond<1)it.price=Math.round(m*cond*100)/100;
-    S.items.push(it);if(m>0)savePrice(it,{market:m,variant:p.finish||undefined},true);if(p.img)(S.prices[it.id]=S.prices[it.id]||{}).img=p.img;if(pendingThumb){thumbs[it.id]=pendingThumb;saveThumbs()}
+    S.items.push(it);if(p.upc)S.upc[p.upc]=it.id;if(m>0)savePrice(it,{market:m,variant:p.finish||undefined},true);if(p.img)(S.prices[it.id]=S.prices[it.id]||{}).img=p.img;if(pendingThumb){thumbs[it.id]=pendingThumb;saveThumbs()}
     addLog({kind:'add',what:it.name,amt:0,item:it.id,n:q});save();toast('Added to inventory');openItem(it)};
 }
 $('#addnew').addEventListener('click',()=>openAdd());
@@ -533,7 +533,17 @@ let lastCode=null,pendingThumb=null;
 function realCode(c){c=String(c||'').trim();if(S.upc[c.replace(/^0(\d{12})$/,'$1')])return true;if(!/^(\d{8}|\d{12,13})$/.test(c))return false;const d=[...c].map(Number),last=d.pop();let s=0;d.reverse().forEach((x,k)=>{s+=x*(k%2?1:3)});return (10-s%10)%10===last}
 function useCode(code){closeView();lastCode=code.replace(/^0(\d{12})$/,'$1');const id=S.upc[lastCode];const i=id&&byId(id);
   if(i){$('#scanmsg').textContent='Barcode '+lastCode;openItem(i);return}
-  $('#scanmsg').textContent='Barcode '+lastCode+' is new. Search for the product below and open it, then use "Edit this item" > "Link barcode". Next time it opens straight away.';$('#q').focus()}
+  upcPicker(lastCode)}
+// new barcode: pick the product once, then it opens straight away every time
+function upcPicker(code){const msg=$('#scanmsg');msg.textContent='New barcode '+code+'. Which product is it? Tap it once and this barcode opens it straight away from now on.';
+  const sealed=S.items.filter(i=>i.type==='Sealed').sort((a,b)=>a.name.localeCompare(b.name));
+  $('#hits').innerHTML='<div class="card"><input id="upcf" placeholder="Filter: e.g. 151, Elite Trainer, tin" autocomplete="off" style="width:100%"><div id="upcl" style="margin-top:8px"></div>'
+   +'<div class="row" style="margin-top:8px"><button id="upcnew">Not in my stock: take it in</button><button id="upcall">Show all my items</button></div></div>';
+  let pool=sealed;const draw=()=>{const f=$('#upcf').value.toLowerCase().split(/\s+/).filter(Boolean);const l=pool.filter(i=>f.every(w=>(i.name+' '+(i.set||'')).toLowerCase().includes(w))).slice(0,60);
+    $('#upcl').innerHTML=l.length?l.map(i=>'<button type="button" class="upcpick" data-pick="'+esc(i.id)+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+esc(i.name)+'<span class="note"> · hold '+qty(i)+'</span></button>').join(''):'<p class="note">No match in your stock.</p>';
+    $('#upcl').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const i=byId(b.dataset.pick);S.upc[code]=i.id;save();toast('Barcode linked to '+i.name);openItem(i)})};
+  $('#upcf').oninput=draw;$('#upcall').onclick=()=>{pool=S.items.slice().sort((a,b)=>a.name.localeCompare(b.name));draw()};
+  $('#upcnew').onclick=()=>openAdd({type:'Sealed',upc:code});draw();$('#upcf').focus()}
 $('#upcgo').addEventListener('click',()=>{const c=$('#upcin').value.replace(/\D/g,'');if(c.length<6){toast('Type the numbers under the barcode');return}useCode(c)});
 $('#upcin').addEventListener('keydown',e=>{if(e.key==='Enter')$('#upcgo').click()});
 let ZX=null;function zxLoad(){if(window.ZXing||ZX)return ZX;ZX=new Promise(r=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>r(true);s.onerror=()=>r(false);document.head.appendChild(s)});return ZX}
@@ -545,7 +555,7 @@ async function liveOpen(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#pic').click();return}
   let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(e){try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}catch(e2){$('#scanmsg').textContent='Camera blocked. Allow camera access for this site in your browser settings, or use a photo instead.';$('#pic').click();return}}
   zxLoad();const ocrP=ocrWarm();fpIndex().catch(()=>{});sets().catch(()=>{});
-  const o=document.createElement('div');o.id='live';o.innerHTML='<video playsinline muted autoplay></video><div class="lframe"><i class="lnum l"></i><i class="lnum r"></i></div><p class="lhint">Line the card\'s edges up with the green frame so it fills it. It recognizes the card by its picture, then shows the best matches to tap. Barcodes read by themselves too.</p><p class="lstat" id="lstat">Starting the number reader…</p><div class="lbar"><button type="button" id="lclose">Close</button><button type="button" id="ltype">Type it</button><button type="button" class="pri" id="lcap">Read now</button></div>';
+  const o=document.createElement('div');o.id='live';o.innerHTML='<video playsinline muted autoplay></video><div class="lframe"><i class="lnum l"></i><i class="lnum r"></i></div><p class="lhint">Line the card\'s edges up with the green frame so it fills it. It recognizes the card by its picture, then shows the best matches to tap. Sealed product: point at the barcode.</p><p class="lstat" id="lstat">Starting the number reader…</p><div class="lbar"><button type="button" id="lclose">Close</button><button type="button" id="ltype">Type it</button><button type="button" class="pri" id="lcap">Read now</button></div>';
   document.body.appendChild(o);const v=o.querySelector('video');v.srcObject=st;try{await v.play()}catch(e){}
   const track=st.getVideoTracks()[0];
   try{const cap=track.getCapabilities?track.getCapabilities():{};const adv={};if(cap.focusMode&&cap.focusMode.includes('continuous'))adv.focusMode='continuous';if(cap.exposureMode&&cap.exposureMode.includes('continuous'))adv.exposureMode='continuous';if(Object.keys(adv).length)await track.applyConstraints({advanced:[adv]})}catch(e){}
