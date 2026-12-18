@@ -93,7 +93,14 @@ with cf.ThreadPoolExecutor(32) as ex:
         if i % 2000 == 0:
             print(i, len(out), flush=True)
 print('indexed', len(out), flush=True)
-json.dump({'v': 1, 'w': W, 'h': H, 'alt': ALT, 'cards': out}, open('cards-index.json', 'w'), separators=(',', ':'))
+SEALED = []
+try:
+    import build_sealed
+    SEALED = build_sealed.build()
+    print('sealed products', len(SEALED), 'with UPC', sum(1 for x in SEALED if x[4]), flush=True)
+except Exception as e:
+    print('sealed failed', e, flush=True)
+json.dump({'v': 1, 'w': W, 'h': H, 'alt': ALT, 'sealed': SEALED, 'cards': out}, open('cards-index.json', 'w'), separators=(',', ':'))
 
 # --- accuracy check: perturbed high-res pictures, matched like the app does ---
 idx = {r[0]: i for i, r in enumerate(out)}
