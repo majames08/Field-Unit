@@ -127,6 +127,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 #hits .noimg,.grid .noimg{aspect-ratio:63/88;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border:2px dashed #3a4152;border-radius:8px;color:#9aa3b2;font-size:12px}
 .vars a.btn{display:inline-block;padding:8px 10px;border:1px solid #3a4152;border-radius:8px;color:inherit;text-decoration:none;margin:3px;font-size:13px}
+#live .lmode{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}#live .lmode button{padding:8px 12px;border-radius:999px;border:1px solid #fff6;background:#0009;color:#fff;font-weight:600}#live .lmode button[aria-pressed=true]{background:#f2b632;color:#111;border-color:#f2b632}
 </style>
 </head>
 <body>
@@ -134,7 +135,7 @@ svg.ch{display:block;width:100%;height:110px;margin-top:6px}
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v19</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v20</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#plan" data-v="plan">Sell / hold</a><a href="#buy" data-v="buy">Buy &amp; trade</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -555,20 +556,23 @@ async function liveOpen(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#pic').click();return}
   let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(e){try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}catch(e2){$('#scanmsg').textContent='Camera blocked. Allow camera access for this site in your browser settings, or use a photo instead.';$('#pic').click();return}}
   zxLoad();const ocrP=ocrWarm();fpIndex().catch(()=>{});sets().catch(()=>{});
-  const o=document.createElement('div');o.id='live';o.innerHTML='<video playsinline muted autoplay></video><div class="lframe"><i class="lnum l"></i><i class="lnum r"></i></div><p class="lhint">Line the card\'s edges up with the green frame so it fills it. It recognizes the card by its picture, then shows the best matches to tap. Sealed product: point at the barcode.</p><p class="lstat" id="lstat">Starting the number reader…</p><div class="lbar"><button type="button" id="lclose">Close</button><button type="button" id="ltype">Type it</button><button type="button" class="pri" id="lcap">Read now</button></div>';
+  const o=document.createElement('div');o.id='live';o.innerHTML='<video playsinline muted autoplay></video><div class="lframe"><i class="lnum l"></i><i class="lnum r"></i></div><p class="lhint">Line the card\'s edges up with the green frame so it fills it. It recognizes the card by its picture, then shows the best matches to tap. Sealed product: point at the barcode.</p><p class="lstat" id="lstat">Starting the number reader…</p><div class="lmode"><button type="button" id="lmcard" aria-pressed="true">Card</button><button type="button" id="lmseal" aria-pressed="false">Sealed (barcode)</button></div><div class="lbar"><button type="button" id="lclose">Close</button><button type="button" id="ltype">Type it</button><button type="button" class="pri" id="lcap">Read now</button></div>';
   document.body.appendChild(o);const v=o.querySelector('video');v.srcObject=st;try{await v.play()}catch(e){}
   const track=st.getVideoTracks()[0];
   try{const cap=track.getCapabilities?track.getCapabilities():{};const adv={};if(cap.focusMode&&cap.focusMode.includes('continuous'))adv.focusMode='continuous';if(cap.exposureMode&&cap.exposureMode.includes('continuous'))adv.exposureMode='continuous';if(Object.keys(adv).length)await track.applyConstraints({advanced:[adv]})}catch(e){}
   let bd=null;try{if('BarcodeDetector' in window)bd=new BarcodeDetector({formats:['upc_a','upc_e','ean_13','ean_8']})}catch(e){}
-  lv={o,st,v,busy:false,ocrBusy:false,last:null,seen:0};lv.t=setInterval(tickLive,350);
+  lv={o,st,v,busy:false,ocrBusy:false,last:null,seen:0,mode:'card'};lv.t=setInterval(tickLive,350);
   const stat=t=>{const e=o.querySelector('#lstat');if(e)e.textContent=t};
   fpIndex().then(()=>{stat('Point at the card…');if(lv)lv.ot=setInterval(()=>picTick(false),900)}).catch(()=>ocrP.then(()=>{stat('Looking for the card number…');if(lv)lv.ot=setInterval(()=>ocrTick(false),1200)}).catch(()=>stat('Card reader could not load. Use Type it.')));
   o.querySelector('#lclose').onclick=liveClose;
+  const setMode=m=>{if(!lv)return;lv.mode=m;lv.last=null;o.querySelector('#lmcard').setAttribute('aria-pressed',m==='card');o.querySelector('#lmseal').setAttribute('aria-pressed',m==='sealed');o.querySelector('.lframe').style.display=m==='sealed'?'none':'';o.querySelector('#lcap').style.display=m==='sealed'?'none':'';stat(m==='sealed'?'Point at the barcode and fill the screen with it…':'Point at the card…');try{localStorage.setItem('pbfu:camMode',m)}catch(e){}};
+  o.querySelector('#lmcard').onclick=()=>setMode('card');o.querySelector('#lmseal').onclick=()=>setMode('sealed');
+  let m0='card';try{m0=localStorage.getItem('pbfu:camMode')||'card'}catch(e){}if(m0==='sealed')setTimeout(()=>setMode('sealed'),0);
   o.querySelector('#ltype').onclick=()=>{liveClose();$('#scanmsg').textContent='Type the name and/or the number printed at the bottom, e.g. "Charizard 4/102" or just "4/102".';$('#q').value='';$('#q').focus()};
   o.querySelector('#lcap').onclick=()=>FPIDX?picTick(true):ocrTick(true);
   async function tickLive(){if(!lv||lv.busy||!v.videoWidth)return;lv.busy=true;let code=null;try{
-    if(bd){const r=await bd.detect(v);for(const x of r)if(realCode(x.rawValue)){code=x.rawValue;break}}
-    else if(window.ZXing){const c=document.createElement('canvas'),k=Math.min(1,1280/v.videoWidth);c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);code=zxCanvas(c)}
+    if(bd){try{const r=await bd.detect(v);for(const x of r)if(realCode(x.rawValue)){code=x.rawValue;break}}catch(e){}}
+    if(!code&&window.ZXing&&(!bd||lv.mode==='sealed'||(lv.n=(lv.n||0)+1)%3===0)){const W=v.videoWidth,H=v.videoHeight;for(const f of (lv.mode==='sealed'?[.9,.55,.35]:[.8,.45])){const cw=W*f,ch=H*f,k=Math.min(1,1400/cw),c=document.createElement('canvas');c.width=Math.round(cw*k);c.height=Math.round(ch*k);c.getContext('2d').drawImage(v,(W-cw)/2,(H-ch)/2,cw,ch,0,0,c.width,c.height);code=zxCanvas(c);if(code)break}}
   }catch(e){}if(code){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}liveClose();useCode(code);return}if(lv)lv.busy=false}
   function grab(){const w=v.videoWidth,h=v.videoHeight,c=lv.gc||(lv.gc=document.createElement('canvas'));
     const R=o.querySelector('.lframe').getBoundingClientRect(),B=v.getBoundingClientRect(),s=Math.max(B.width/w,B.height/h),ox=(w*s-B.width)/2,oy=(h*s-B.height)/2;
@@ -576,11 +580,11 @@ async function liveOpen(){
     x=Math.max(0,x);y=Math.max(0,y);cw=Math.min(w-x,cw);ch=Math.min(h-y,ch);const k=Math.min(1,1100/cw);c.width=Math.round(cw*k);c.height=Math.round(ch*k);c.getContext('2d').drawImage(v,x,y,cw,ch,0,0,c.width,c.height);return c}
   function frameRect(){const w=v.videoWidth,h=v.videoHeight,R=o.querySelector('.lframe').getBoundingClientRect(),B=v.getBoundingClientRect(),s=Math.max(B.width/w,B.height/h),ox=(w*s-B.width)/2,oy=(h*s-B.height)/2;
     return {x:(R.left-B.left+ox)/s,y:(R.top-B.top+oy)/s,w:R.width/s,h:R.height/s}}
-  async function picTick(force){if(!lv||!v.videoWidth||document.hidden||lv.picBusy)return;lv.picBusy=true;
+  async function picTick(force){if(!lv||!v.videoWidth||document.hidden||lv.picBusy||lv.mode==='sealed')return;lv.picBusy=true;
     try{const f=frameRect();const m=await matchPicture(v,f.x,f.y,f.w,f.h,18);if(!lv)return;const key=m[0].id;
-      if(force||lv.last===key){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}const c=grab(),keep=document.createElement('canvas');keep.width=c.width;keep.height=c.height;keep.getContext('2d').drawImage(c,0,0);liveClose();showPicHits(keep,m);return}
-      lv.last=key;stat('Hold still…')}catch(e){stat('Card reader error: '+e.message)}if(lv)lv.picBusy=false}
-  async function ocrTick(force){if(!lv||!v.videoWidth||document.hidden||(lv.ocrBusy&&!force))return;if(lv.ocrBusy)return;lv.ocrBusy=true;
+      if(force||(lv.last===key&&++lv.seen>=2)){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}const c=grab(),keep=document.createElement('canvas');keep.width=c.width;keep.height=c.height;keep.getContext('2d').drawImage(c,0,0);liveClose();showPicHits(keep,m);return}
+      if(lv.last!==key){lv.last=key;lv.seen=0}stat('Hold still…')}catch(e){stat('Card reader error: '+e.message)}if(lv)lv.picBusy=false}
+  async function ocrTick(force){if(!lv||!v.videoWidth||document.hidden||lv.mode==='sealed'||(lv.ocrBusy&&!force))return;if(lv.ocrBusy)return;lv.ocrBusy=true;
     try{const c=grab();const r=await readNumber(c,force);if(!lv)return;
       if(r){const key=r.num+'/'+(r.total||'');stat('Saw '+key+(lv.last===key?' ✓':'… hold still'));
         if(force||(lv.last===key&&++lv.seen>=1)||r.sure){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}const keep=document.createElement('canvas');keep.width=c.width;keep.height=c.height;keep.getContext('2d').drawImage(c,0,0);liveClose();showCardHits(keep,r);return}
