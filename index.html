@@ -143,7 +143,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v29</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v30</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -903,6 +903,19 @@ $('#autolink').addEventListener('click',async()=>{const m=$('#alnote');const L=S
 /* ============ start ============ */
 load();net();$('#psaclub').checked=!!S.settings.psaClub;
 if(S.items.length&&!(S.stats.pts||[]).some(p=>p[0]===today()))snapValue();
+/* Add-items link (v30): ?add=<base64url JSON {key,label,buy,items:[{name,set,type,qty,price,cost,age,tcgp,notes,added}]}>. Adds stock without touching anything else; a key is only ever added once. */
+function importAdd(){const m=location.search.match(/[?&]add=([^&]+)/);if(!m)return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  let d;try{const b=decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/');d=JSON.parse(decodeURIComponent(escape(atob(b))))}catch(e){toast('That add-items link is broken');return}
+  const L=(d&&d.items)||[];if(!L.length)return;S.imported=S.imported||[];
+  if(d.key&&S.imported.includes(d.key)){toast('Already added: '+(d.label||'those items'));return}
+  const n=L.reduce((a,x)=>a+(+x.qty||1),0);
+  if(!confirm('Add '+n+' items ('+L.length+' lines) to your inventory'+(d.buy?' and log a '+D(d.buy)+' cash buy':'')+'?\n\n'+L.map(x=>(+x.qty||1)+' x '+x.name).join('\n')))return;
+  for(const x of L){const it={id:'a'+Date.now()+Math.random().toString(36).slice(2,6),name:x.name,set:x.set||'',num:x.num||'',type:x.type||'Sealed',game:'Pokemon',lang:'English',qty:+x.qty||1,price:+x.price||0,locked:false,nm:null,cond:null,notes:x.notes||'',cost:x.cost!=null&&isN(+x.cost)?+x.cost:null,added:x.added||today(),tcg:null,tcgp:x.tcgp?String(x.tcgp):null,finish:'',slab:null};
+    if(x.age)it.age=x.age;S.items.push(it);if(it.price>0)savePrice(it,{market:it.price},true);addLog({kind:'add',what:it.name,amt:0,item:it.id,n:it.qty})}
+  if(d.buy)addLog({kind:'buy',pay:'cash',what:d.label||'Bulk buy',amt:+d.buy});
+  if(d.key)S.imported.push(d.key);save();snapValue();renderValue();toast('Added '+n+' items to inventory')}
+importAdd();
 go(location.hash.slice(1));
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 if(!S.items.length)$('#vnote').innerHTML='No stock yet. Take items in, or restore a backup on the <a href="#setup" style="color:#9fb7ff">Setup tab</a>.';
