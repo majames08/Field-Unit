@@ -818,23 +818,26 @@ $('#upall').addEventListener('click',async()=>{if(upRun){upRun=false;return}cons
   const dv=totalValue()-v0;m.textContent='Updated '+ok+' prices. Collection '+(dv>=0?'up ':'down ')+D(Math.abs(dv))+'.'+(skip.length?' Not applied (price jumped over 5x, check by hand): '+skip.slice(0,5).join(', ')+(skip.length>5?'…':'')+'.':'')+(fail?' '+fail+' had no price.':'')+' Sealed, graded and locked worn cards keep your prices.'+(unl?' '+unl+' singles aren\'t linked yet (Setup tab).':'')});
 
 /* ============ inventory tab ============ */
-let invF='all';
+let invF=new Set();// several chips at once: same-group chips widen (Singles OR Sealed), different groups narrow (Sell today AND Singles)
+const FGRP={sell:'plan',hold:'plan',single:'type',sealed:'type',graded:'type'};
+const FTEST={grade:i=>gradable(i)&&market(i)>=10,sell:i=>plan(i).n>0,hold:i=>plan(i).v==='hold',single:i=>i.type!=='Sealed',sealed:i=>i.type==='Sealed',graded:i=>!!i.slab,unlinked:i=>i.type!=='Sealed'&&!i.tcg&&!i.manual};
 const INVF=[['all','All'],['sell','Sell today'],['hold','Hold'],['grade','Grade these'],['single','Singles'],['sealed','Sealed'],['graded','Graded'],['unlinked','No live price'],['out','Sold out']];
 function renderInv(){
-  $('#invf').innerHTML=INVF.map(([k,l])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(invF===k)+'">'+l+'</button>').join('');
+  $('#invf').innerHTML=INVF.map(([k,l])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(k==='all'?!invF.size:invF.has(k))+'">'+l+'</button>').join('');
   const t=$('#invq').value.toLowerCase().trim(),w=t.split(/\s+/).filter(Boolean),srt=$('#invs').value;
-  let L=S.items.filter(i=>{if(invF==='out')return qty(i)<=0;if(qty(i)<=0)return false;if(invF==='grade')return gradable(i)&&market(i)>=10;if(invF==='sell')return plan(i).n>0;if(invF==='hold')return plan(i).v==='hold';if(invF==='single')return i.type!=='Sealed';if(invF==='sealed')return i.type==='Sealed';if(invF==='graded')return !!i.slab;if(invF==='unlinked')return i.type!=='Sealed'&&!i.tcg&&!i.manual;return true});
+  const out=invF.has('out'),groups={};for(const k of invF)if(k!=='out')(groups[FGRP[k]||k]=groups[FGRP[k]||k]||[]).push(FTEST[k]);
+  let L=S.items.filter(i=>(out?qty(i)<=0:qty(i)>0)&&Object.values(groups).every(fs=>fs.some(f=>f(i))));
   if(w.length)L=L.filter(i=>{const h=(i.name+' '+i.set+' '+i.num).toLowerCase();return w.every(x=>h.includes(x))});
   const key={val:i=>-value(i),price:i=>-sticker(i),qty:i=>-qty(i),trend:i=>-(trend(i)??-9),name:i=>i.name.toLowerCase()}[srt];
   L.sort((a,b)=>{const x=key(a),y=key(b);return x<y?-1:x>y?1:0});
-  let GE=null;if(invF==='grade'){GE=new Map(L.map(i=>[i,gradeEst(i)]));L=L.filter(i=>GE.get(i).profit>0).sort((a,b)=>GE.get(b).profit-GE.get(a).profit)}
+  let GE=null;if(invF.has('grade')){GE=new Map(L.map(i=>[i,gradeEst(i)]));L=L.filter(i=>GE.get(i).profit>0).sort((a,b)=>GE.get(b).profit-GE.get(a).profit)}
   const all=S.items.filter(i=>qty(i)>0);
   $('#invsum').innerHTML='<div><span>Items</span><b>'+all.length+'</b></div><div><span>Cards and products</span><b>'+all.reduce((a,i)=>a+qty(i),0)+'</b></div><div><span>Value</span><b>'+D(totalValue())+'</b></div>';
   {const P=all.map(i=>[i,plan(i)]);const n=P.reduce((a,x)=>a+x[1].n,0),v=P.reduce((a,x)=>a+x[1].n*sticker(x[0]),0);$('#plansum').textContent='Sell today: up to '+n+' items, about '+D(v)+' at sticker. Tap "Sell today" to see them.'}
   if(GE){$('#plansum').textContent=L.length?L.length+' cards look worth sending to PSA, best first. "est." means the PSA price is a guess: open the card, check sold prices and type them in.':'No card shows a profit after PSA fees.'}
   $('#invlist').innerHTML=L.length?L.slice(0,300).map(i=>{const r=rowHTML(i,!GE);if(!GE)return r;const e=GE.get(i);return r.replace(/<\/div>$/,'<div class="m" style="grid-column:1/-1;color:#35d07f;font-weight:700">Grade: +'+D(e.profit)+' expected per copy'+(e.est?' (est.)':'')+' · PSA 10 '+$$(e.p10)+' · fee '+D(e.fee)+'</div></div>')}).join(''):'<p class="note">Nothing here.</p>';
 }
-$('#invf').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){invF=b.dataset.f;renderInv()}});
+$('#invf').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const k=b.dataset.f;if(k==='all')invF.clear();else if(invF.has(k))invF.delete(k);else invF.add(k);renderInv()});
 $('#invq').addEventListener('input',renderInv);$('#invs').addEventListener('change',renderInv);
 $('#invlist').addEventListener('click',listClick);
 
