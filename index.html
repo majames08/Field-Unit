@@ -143,7 +143,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:#9aa3b2;f
 <img src="icon-192.png" alt="Professor PokeBawlz">
 <span class="leds" aria-hidden="true"><i></i><i></i><i></i></span>
 <div><h1>PokeBawlz Field Unit <b>FR-1</b></h1><small>Prof. PokeBawlz &middot; field research division</small></div>
-<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v30</span>
+<span id="net"></span><span style="font-size:10px;color:#cfe0ff;opacity:.6">v31</span>
 </header>
 <nav>
 <a href="#scan" data-v="scan">Scan</a><a href="#inv" data-v="inv">Inventory</a><a href="#cash" data-v="cash">Cash box</a><a href="#setup" data-v="setup">Setup</a>
@@ -421,7 +421,7 @@ $('#hits').addEventListener('click',e=>{if(e.target.closest('[data-addq]')){open
 
 /* ============ card view ============ */
 let cur=null;
-function closeView(){cur=null;$('#view').innerHTML='';document.body.style.overflow=''}
+function closeView(){cur=null;viaCode=null;$('#view').innerHTML='';document.body.style.overflow=''}
 function openShell(label){document.body.style.overflow='hidden';$('#view').innerHTML='<div class="inner"><div class="topbar"><button id="back">&#8249; Back</button><span>'+esc(label)+'</span></div><div id="vbody"></div></div>';$('#back').onclick=closeView;$('#view').scrollTop=0}
 function chartBox(p){const s=((p&&p.hist)||[]).map(x=>[Date.parse(x[0]),x[1]]).filter(x=>isN(x[0])&&isN(x[1]));
   return '<div class="card"><div class="note" style="display:flex;justify-content:space-between"><span>Price history (from your updates)</span><span>'+(p&&p.at?'checked '+esc(p.at):'')+'</span></div>'+(s.length>=2?'<svg class="ch" viewBox="0 0 320 110">'+lineSVG(s,320,110,true).replace(/^<svg[^>]*>|<\/svg>$/g,'')+'</svg>':'<p class="note" style="padding:14px 0">Builds up each day you refresh prices.</p>')+'</div>'}
@@ -453,7 +453,7 @@ async function openCatalog(cid){
   };draw();
 }
 
-function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scrollTop:0;if(!quiet||!$('#vbody'))openShell(i.added?'In your stock · added':'In your stock');
+function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scrollTop:0;if(!quiet||!$('#vbody'))openShell(i.added?'In your stock · added':'In your stock');const vc=viaCode;
   const p=S.prices[i.id]||{},q=qty(i),m=market(i),s=sticker(i),pl=plan(i),o=offer(m,i.type==='Sealed'?'sealed':'single',1),tr=trend(i),ct=cmTrend(p);
   const img=thumbs[i.id]||(p.img?imgOf(p.img,'high'):'');
   $('#vbody').innerHTML='<div class="hero'+(img?'':' nopic')+'">'+(img?'<img src="'+esc(img)+'" alt="">':'')+'<div><div class="hn">'+esc(i.name)+'</div><div class="hs">'+esc([i.set,i.num,i.slab?i.slab.co+' '+i.slab.grade:i.type,i.lang&&i.lang!=='English'?i.lang:'',i.game&&i.game!=='Pokemon'?i.game:''].filter(Boolean).join(' · '))+'</div><div class="hp">'+D(s)+'<small>Your sticker'+(condL(i)?' · '+esc(condL(i)):'')+' · market '+$$(m)+(i.locked?' (NM '+$$(i.nm||m)+')':'')+'</small></div></div></div>'
@@ -473,6 +473,7 @@ function openItem(i,quiet){cur=i;const st=$('#view').innerHTML?$('#view').scroll
    +chartBox(p)
    +(gradable(i)?gradeSugHTML(i):'')+(i.type!=='Sealed'?gradeHTML(i):'')
    +editHTML(i);
+  if(vc&&!quiet){const d=document.createElement('div');d.className='warn';d.style.margin='8px 0';d.innerHTML='Opened from barcode '+esc(vc)+'. Wrong product? <button type="button" id="notthis" style="margin-top:6px;width:100%">No, it\'s something else</button>';$('#vbody').prepend(d);$('#notthis').onclick=()=>upcPicker(vc)}
   bindItem(i);if(quiet)$('#view').scrollTop=st;
   if(i.tcg&&navigator.onLine)loadVars(i);
   if(i.tcg&&p.at!==today()&&navigator.onLine&&!quiet&&!i.slab)refreshItem(i).then(r=>{if(cur===i&&r&&r.ok){openItem(i,true);toast('Price refreshed')}else if(cur===i&&r&&r.skipped)$('#pmsg').textContent='The database price is far from your saved price, so it was not applied. Tap Refresh price to apply it anyway.'}).catch(()=>{});
@@ -551,7 +552,7 @@ function bindEdit(i){
     const mk=+$('#emk').value;if(mk>0&&mk!==S.prices[i.id]?.market)savePrice(i,{market:mk},true);
     if($('#econd')){const c=$('#econd').value;const nc=c===''?null:+c;if(nc!==i.cond){i.cond=nc;if(nc)i.sticker=null}}
     if($('#ea'))i.age=$('#ea').value;if($('#em'))i.msrp=+$('#em').value||null;save();toast('Saved');openItem(i,true)};
-  $('#elink')?.addEventListener('click',()=>{S.upc[lastCode]=i.id;save();toast('Barcode linked');openItem(i,true)});
+  $('#elink')?.addEventListener('click',()=>{linkUpc(lastCode,i.id);save();toast('Barcode linked');openItem(i,true)});
   $('#eunlink')?.addEventListener('click',()=>{i.tcg=null;save();openItem(i,true)});
   $('#edel').onclick=function(){if(this.dataset.sure){S.items=S.items.filter(x=>x!==i);delete S.prices[i.id];delete thumbs[i.id];saveThumbs();save();closeView();toast('Deleted');renderInv();return}this.dataset.sure=1;this.textContent='Tap again to delete for good'};
 }
@@ -591,7 +592,7 @@ function openAdd(p={}){openShell('Take into inventory');
     if(ex){ex.qty=qty(ex)+q;addLog({kind:'add',what:ex.name,amt:0,item:ex.id,n:q});save();toast('Added '+q+' to your existing '+ex.name);openItem(ex);return}
     const it={id:'a'+Date.now(),name,set:$('#as').value.trim(),num:$('#anum').value.trim(),type:$('#at').value,game:'Pokemon',lang:'English',qty:q,price:m,locked:cond<1,nm:cond<1?m:null,cond:null,notes:cond<1?(CONDS.find(x=>+x[0]===cond)||['',''])[1]:'',cost:+$('#ac').value||null,added:today(),tcg:p.tcg||null,tcgp:p.tcgp||null,finish:p.finish||''};
     if(cond<1)it.price=Math.round(m*cond*100)/100;
-    S.items.push(it);if(p.upc)S.upc[p.upc]=it.id;if(m>0)savePrice(it,{market:m,variant:p.finish||undefined},true);if(p.img)(S.prices[it.id]=S.prices[it.id]||{}).img=p.img;if(pendingThumb){thumbs[it.id]=pendingThumb;saveThumbs()}
+    S.items.push(it);if(p.upc)linkUpc(p.upc,it.id);if(m>0)savePrice(it,{market:m,variant:p.finish||undefined},true);if(p.img)(S.prices[it.id]=S.prices[it.id]||{}).img=p.img;if(pendingThumb){thumbs[it.id]=pendingThumb;saveThumbs()}
     addLog({kind:'add',what:it.name,amt:0,item:it.id,n:q});save();toast('Added to inventory');openItem(it)};
 }
 $('#addnew').addEventListener('click',()=>openAdd());
@@ -599,9 +600,22 @@ $('#addnew').addEventListener('click',()=>openAdd());
 /* ============ barcodes ============ */
 let lastCode=null,pendingThumb=null;
 function realCode(c){c=String(c||'').trim();if(S.upc[c.replace(/^0(\d{12})$/,'$1')])return true;if(!/^(\d{8}|\d{12,13})$/.test(c))return false;const d=[...c].map(Number),last=d.pop();let s=0;d.reverse().forEach((x,k)=>{s+=x*(k%2?1:3)});return (10-s%10)%10===last}
-function useCode(code){closeView();lastCode=code.replace(/^0(\d{12})$/,'$1');const id=S.upc[lastCode];const i=id&&byId(id);
-  if(i){$('#scanmsg').textContent='Barcode '+lastCode;openItem(i);return}
+// one barcode can belong to several products (e.g. two tins of one line share a code): S.upc[code] is an id or a list of ids
+function upcIds(c){const v=S.upc[c];return (Array.isArray(v)?v:v?[v]:[]).filter(id=>byId(id))}
+function linkUpc(c,id){if(!c||!id)return;const a=upcIds(c);if(!a.includes(id))a.push(id);S.upc[c]=a.length===1?a[0]:a}
+function unlinkUpc(c,id){const a=upcIds(c).filter(x=>x!==id);if(a.length)S.upc[c]=a.length===1?a[0]:a;else delete S.upc[c]}
+let viaCode=null;
+function useCode(code){closeView();lastCode=code.replace(/^0(\d{12})$/,'$1');const ids=upcIds(lastCode);$('#scanmsg').textContent='Barcode '+lastCode;
+  if(ids.length===1){viaCode=lastCode;openItem(byId(ids[0]));return}
+  if(ids.length>1){upcChoose(lastCode,ids);return}
   upcPicker(lastCode)}
+function upcChoose(code,ids){openShell('Barcode '+code);const B=$('#vbody');
+  B.innerHTML='<div class="card"><div class="t">Which one is it?</div><p class="why">This barcode is on more than one of your products.</p>'
+   +ids.map(id=>{const i=byId(id);return '<div class="row" style="margin-top:6px"><button type="button" class="pri" data-open="'+esc(id)+'" style="text-align:left">'+esc(i.name)+'<span class="note"> · hold '+qty(i)+'</span></button><button type="button" data-unl="'+esc(id)+'" style="flex:0 0 auto" aria-label="Unlink">Unlink</button></div>'}).join('')
+   +'<div class="row"><button type="button" id="upcother">It\'s a different product</button></div></div>';
+  B.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{viaCode=code;openItem(byId(b.dataset.open))});
+  B.querySelectorAll('[data-unl]').forEach(b=>b.onclick=()=>{unlinkUpc(code,b.dataset.unl);save();toast('Unlinked');const r=upcIds(code);r.length>1?upcChoose(code,r):useCode(code)});
+  $('#upcother').onclick=()=>upcPicker(code)}
 // new barcode: name it if we can, pick the product once, then it opens straight away every time
 const UPCN={};
 async function upcRec(code){try{await fpIndex()}catch(e){}return SEALUPC[String(code).replace(/^0+/,'')]||null}
@@ -609,7 +623,7 @@ async function upcName(code){if(code in UPCN)return UPCN[code];const rec=await u
 const WSTOP=new Set(['pokemon','tcg','the','and','of','card','cards','game','trading','a','with','box','pack','packs','booster']);
 const words=t=>String(t||'').toLowerCase().replace(/[—–\-:,()\[\]]/g,' ').split(/\s+/).filter(w=>w.length>1&&!WSTOP.has(w));
 function upcPicker(code){openShell('New barcode');const B=$('#vbody');
-  B.innerHTML='<div class="card"><div class="t">New barcode '+esc(code)+'</div><p class="note" id="upcn"><span class="spin"></span>Looking up the product name…</p><div id="upcadd"></div></div>'
+  B.innerHTML='<div class="card"><div class="t">New barcode '+esc(code)+'</div><p class="note" id="upcn"><span class="spin"></span>Looking up the product name…</p><div id="upcadd"></div>'+(upcIds(code).length?'<p class="why" style="margin:8px 0 0">Already linked to '+esc(upcIds(code).map(id=>byId(id).name).join(', '))+'. Pick or add the other product: both stay linked, and each scan will ask which one.</p>':'')+'</div>'
    +'<div class="card"><p class="why" style="margin:0 0 8px">Which of your products is it? Tap it once and this barcode opens it straight away from now on.</p><input id="upcf" placeholder="Type a few words: e.g. delta reign bundle" autocomplete="off" style="width:100%"><div id="upcl" style="margin-top:8px"></div>'
    +'<div class="row" style="margin-top:8px"><button id="upcall">Show all my items</button></div><div id="upcc"></div></div>'
    +'<div class="card"><button class="pri" id="upcnew" style="width:100%">Not in my stock: take it in</button></div>';
@@ -621,13 +635,13 @@ function upcPicker(code){openShell('New barcode');const B=$('#vbody');
     // not in stock? search every sealed product TCGplayer lists (built into the card index)
     const fw=words($('#upcf').value);let cat=[];if(fw.length){cat=Object.values(SEALPID).filter(r=>{const t=(r.name+' '+r.set).toLowerCase();return fw.every(w=>t.includes(w))}).slice(0,10)}
     $('#upcc').innerHTML=cat.length?'<p class="note" style="margin:10px 0 4px">Not in your stock? Every product with that name (tap to take it in, with its price):</p>'+cat.map(r=>'<button type="button" data-cat="'+r.pid+'" style="display:block;width:100%;text-align:left;margin:4px 0">'+esc(r.name)+'<span class="note"> · '+esc(r.set)+(r.m?' · '+$$(r.m):'')+'</span></button>').join(''):'';
-    $('#upcc').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const r=SEALPID[b.dataset.cat];const ex=S.items.find(i=>i.tcgp===r.pid);if(ex){S.upc[code]=ex.id;save();toast('Barcode linked to '+ex.name);openItem(ex);return}openAdd({type:'Sealed',upc:code,name:r.name,set:r.set,price:r.m||'',tcgp:r.pid})});
-    $('#upcl').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const i=byId(b.dataset.pick);S.upc[code]=i.id;if(rec&&!i.tcgp){i.tcgp=rec.pid;if(rec.m)savePrice(i,{market:rec.m})}save();toast('Barcode linked to '+i.name);openItem(i)})};
+    $('#upcc').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const r=SEALPID[b.dataset.cat];const ex=S.items.find(i=>i.tcgp===r.pid);if(ex){linkUpc(code,ex.id);save();toast('Barcode linked to '+ex.name);openItem(ex);return}openAdd({type:'Sealed',upc:code,name:r.name,set:r.set,price:r.m||'',tcgp:r.pid})});
+    $('#upcl').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const i=byId(b.dataset.pick);linkUpc(code,i.id);if(rec&&!i.tcgp){i.tcgp=rec.pid;if(rec.m)savePrice(i,{market:rec.m})}save();toast('Barcode linked to '+i.name);openItem(i)})};
   $('#upcf').oninput=draw;$('#upcall').onclick=()=>{pool=S.items.slice();draw()};
   $('#upcnew').onclick=()=>openAdd({type:'Sealed',upc:code,name:title||'',set:rec?rec.set:'',price:rec&&rec.m||'',tcgp:rec?rec.pid:null});draw();
   upcRec(code).then(r=>{rec=r;return upcName(code)}).then(t=>{if(!$('#upcn'))return;title=t;$('#upcn').innerHTML=t?'This is: <b>'+esc(t)+'</b>'+(rec&&rec.m?' · TCGplayer market '+$$(rec.m):''):'This barcode isn\'t in the barcode list yet (new products often aren\'t). Type a few words below, e.g. delta reign bundle.';
     const own=rec&&S.items.find(i=>i.tcgp===rec.pid);
-    if(own){$('#upcadd').innerHTML='<button class="pri" id="upcown" style="width:100%;margin-top:10px">You have this: open '+esc(own.name)+' (hold '+qty(own)+')</button>';$('#upcown').onclick=()=>{S.upc[code]=own.id;save();toast('Barcode linked');openItem(own)}}
+    if(own){$('#upcadd').innerHTML='<button class="pri" id="upcown" style="width:100%;margin-top:10px">You have this: open '+esc(own.name)+' (hold '+qty(own)+')</button>';$('#upcown').onclick=()=>{linkUpc(code,own.id);save();toast('Barcode linked');openItem(own)}}
     else if(rec){$('#upcadd').innerHTML='<button class="pri" id="upcadd1" style="width:100%;margin-top:10px">+ Add to inventory'+(rec.m?' at '+$$(rec.m):'')+'</button><p class="note" style="margin:6px 0 0">Already have it under another name? Pick it below instead.</p>';$('#upcadd1').onclick=()=>openAdd({type:'Sealed',upc:code,name:rec.name,set:rec.set,price:rec.m||'',tcgp:rec.pid})}
     draw()})}
 $('#upcgo').addEventListener('click',()=>{const c=$('#upcin').value.replace(/\D/g,'');if(c.length<6){toast('Type the numbers under the barcode');return}useCode(c)});
